@@ -8,4 +8,5 @@ First release, versioned with the Carve language it reads.
 
 - `.crv` files on GitHub get a Preview tab.
 - Carve source is highlighted in the Code view and in fenced `crv` and `carve` blocks.
+- A file that declares another Carve version, such as `carve: 0.1`, stays as GitHub shows it.
 - The extension shows the Carve logo as its icon (#1).

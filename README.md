@@ -6,7 +6,7 @@ Browser extension that shows [Carve](https://github.com/markup-carve/carve) (`.c
 - The Code view of `.crv` files is highlighted.
 - Fenced `crv` and `carve` blocks are highlighted in READMEs, issues, pull requests and comments.
 
-It reads Carve 0.2.
+It reads Carve 0.2. A file or block that declares another version, such as `carve: 0.1` in its frontmatter, stays as GitHub shows it.
 
 ## Install
 
