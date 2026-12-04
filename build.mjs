@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
 
 const carveCss = {
   name: 'carve-css',
@@ -16,3 +16,4 @@ await build({
   target: ['chrome120', 'firefox140'], loader: { '.css': 'text' }, plugins: [carveCss],
 });
 await copyFile('manifest.json', 'dist/manifest.json');
+await cp('icons', 'dist/icons', { recursive: true, filter: (path) => !path.endsWith('.svg') });
