@@ -21,7 +21,3 @@ Open a `.crv` file on GitHub. The **Preview** tab opens by default. Choose **Cod
 
 - [Carve documentation](https://markup-carve.github.io/carve/)
 - [Extension behavior, development, privacy, and limits](docs/README.md)
-
-## License
-
-[MIT](LICENSE)
