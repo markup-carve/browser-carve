@@ -1,6 +1,7 @@
 import highlightCss from './highlight.css';
 import { updateBlobView } from './blob-view.js';
 import { tokenize, colorText, cleanRemovedHighlights } from './highlight.js';
+import { readsDeclaredVersion } from './version.js';
 
 const style = document.createElement('style');
 style.textContent = highlightCss;
@@ -13,7 +14,7 @@ function scan() {
   for (const code of document.querySelectorAll('pre[lang="crv"] code, pre[lang="carve"] code')) {
     const source = code.textContent;
     if (fenced.get(code) === source) continue;
-    colorText(code, tokenize(source));
+    colorText(code, readsDeclaredVersion(source) ? tokenize(source) : []);
     fenced.set(code, source);
   }
   cleanRemovedHighlights();

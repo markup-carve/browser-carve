@@ -1,18 +1,20 @@
 import { parseBlobUrl } from './page.js';
 import { tokenize, colorText } from './highlight.js';
 import { renderPreview, setTheme } from './preview.js';
+import { readsDeclaredVersion } from './version.js';
 
 const CONTROL = 'ul[aria-label="File view"]';
 const sources = new Map();
 const colored = new WeakMap();
 let view = null;
 
+/** The source, or null when it declares a Carve version this engine does not read. */
 function fetchSource(url) {
   if (!sources.has(url)) {
     sources.set(url, fetch(url).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
-    }).then(text => text.replace(/\r\n?/g, '\n')));
+    }).then(text => text.replace(/\r\n?/g, '\n')).then(source => (readsDeclaredVersion(source) ? source : null)));
     sources.get(url).catch(() => sources.delete(url));
   }
   return sources.get(url);
@@ -126,6 +128,7 @@ export async function updateBlobView(url) {
   if (!view) {
     let source;
     try { source = await fetchSource(page.rawUrl); } catch { return; }
+    if (source === null) return;
     if (view || parseBlobUrl(location.href)?.rawUrl !== page.rawUrl) return;
     view = {
       url,
