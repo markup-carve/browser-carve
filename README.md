@@ -19,6 +19,15 @@ npm run build
 
 Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select `dist/` (or the unpacked folder).
 
+## Development
+
+```sh
+npm test
+npm run build
+```
+
+After a build, click the reload icon on the extension's card in `chrome://extensions`, then refresh the GitHub tab.
+
 ## Privacy
 
 The extension runs on github.com only and asks for no permissions. It fetches the file you are viewing from GitHub and renders it in your browser.
