@@ -1,0 +1,158 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Bare SemVer version to release, such as 0.2.1
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify the version, draft, suite, and ZIP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # Reading draft releases requires write access.
+    outputs:
+      notes_sha: ${{ steps.draft.outputs.notes_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check release inputs and approval protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main || { echo '::error::Dispatch releases from main'; exit 1; }
+          bash scripts/release-gate.sh "$VER"
+          if git ls-remote --exit-code origin "refs/tags/$VER" >/dev/null; then
+            echo "::error::Tag $VER already exists; choose a new version"
+            exit 1
+          fi
+          if ! environment="$(gh api "repos/$GITHUB_REPOSITORY/environments/release-approval")"; then
+            echo '::error::Cannot inspect release-approval; configure access to its protection rules'
+            exit 1
+          fi
+          if ! jq -e '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length > 0' <<<"$environment" >/dev/null; then
+            echo '::error::release-approval must have at least one required reviewer'
+            exit 1
+          fi
+      - name: Check the prepared release draft
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name == \"$VER\")")"
+          if ! jq -e --arg ver "$VER" '.draft == true and .tag_name == $ver and .target_commitish == "main" and (.body | type == "string" and length >= 40)' <<<"$release" >/dev/null; then
+            echo "::error::Prepare a draft for $VER targeting main with approved notes of at least 40 characters"
+            exit 1
+          fi
+          digest="$(jq -r '.body' <<<"$release" | sha256sum | cut -d' ' -f1)"
+          echo "notes_sha=$digest" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Package and inspect the extension
+        env:
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/package-release.py "browser-carve-$VER.zip"
+          python3 - "$VER" <<'PY'
+          import json, sys, zipfile
+          with zipfile.ZipFile(f'browser-carve-{sys.argv[1]}.zip') as archive:
+              names = archive.namelist()
+              assert 'manifest.json' in names and 'content.js' in names
+              assert json.loads(archive.read('manifest.json'))['version'] == sys.argv[1]
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-zip
+          path: browser-carve-${{ inputs.version }}.zip
+          if-no-files-found: error
+
+  tag:
+    name: Approve and create the tag
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-approval
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Recheck the approved version and draft, then tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ inputs.version }}
+          NOTES_SHA: ${{ needs.verify.outputs.notes_sha }}
+        run: |
+          set -euo pipefail
+          bash scripts/release-gate.sh "$VER"
+          current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$current_main" != "$GITHUB_SHA" ]; then
+            echo '::error::main moved after verification; dispatch again'
+            exit 1
+          fi
+          if git ls-remote --exit-code origin "refs/tags/$VER" >/dev/null; then
+            echo "::error::Tag $VER appeared while this run waited for approval"
+            exit 1
+          fi
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name == \"$VER\" and .draft)")"
+          digest="$(jq -r '.body' <<<"$release" | sha256sum | cut -d' ' -f1)"
+          if [ -z "$release" ] || [ "$digest" != "$NOTES_SHA" ]; then
+            echo '::error::The approved draft notes changed or the draft is missing'
+            exit 1
+          fi
+          git tag "$VER" "$GITHUB_SHA"
+          git push origin "refs/tags/$VER"
+
+  publish:
+    name: Attach the ZIP and publish approved notes
+    needs: [verify, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-zip
+      - name: Publish the prepared draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ inputs.version }}
+          NOTES_SHA: ${{ needs.verify.outputs.notes_sha }}
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq ".[] | select(.tag_name == \"$VER\" and .draft)")"
+          id="$(jq -r '.id // empty' <<<"$release")"
+          digest="$(jq -r '.body' <<<"$release" | sha256sum | cut -d' ' -f1)"
+          if [ -z "$id" ] || [ "$digest" != "$NOTES_SHA" ]; then
+            echo '::error::The approved draft notes changed or the draft is missing'
+            exit 1
+          fi
+          gh release upload "$VER" "browser-carve-$VER.zip" --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" -X PATCH \
+            -f tag_name="$VER" -F draft=false >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" |
+            jq -e --arg ver "$VER" '.tag_name == $ver and .draft == false and ([.assets[].name] | index("browser-carve-" + $ver + ".zip")) != null' >/dev/null
