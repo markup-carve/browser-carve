@@ -14,6 +14,8 @@ for (const [label, source, expected] of [
   ['a key inside a TOML table', '---toml\n[x]\ncarve = "0.1"\n---\n\na\n', true],
   ['a newer version', '---\ncarve: 0.3\n---\n\na\n', false],
   ['a 0.1 stamp comment', 'a\n\n%% carve-version: 0.1; generated-by: carve-js 0.1.0\n', false],
+  ['a 0.1 stamp block', 'a\n\n%%%\ncarve-version: 0.1\ngenerated-by: carve-js 0.1.17\n%%%\n', false],
+  ['a stamp comment before more content', '%% carve-version: 0.1\n\na\n', true],
   ['frontmatter over a stamp', '---\ncarve: 0.2\n---\n\na\n\n%% carve-version: 0.1\n', true],
   ['a value that is not a version', '---\ncarve: latest\n---\n\na\n', true],
   ['a key shown in a code block', '```yaml\ncarve: 0.1\n```\n', true],
