@@ -1,0 +1,143 @@
+import { parseBlobUrl } from './page.js';
+import { tokenize, colorText } from './highlight.js';
+import { renderPreview, setTheme } from './preview.js';
+
+const CONTROL = 'ul[aria-label="File view"]';
+const sources = new Map();
+const colored = new WeakMap();
+let view = null;
+
+function fetchSource(url) {
+  if (!sources.has(url)) {
+    sources.set(url, fetch(url).then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    }).then(text => text.replace(/\r\n?/g, '\n')));
+    sources.get(url).catch(() => sources.delete(url));
+  }
+  return sources.get(url);
+}
+
+function tokensByLine(source) {
+  const lines = source.split('\n').map(() => []);
+  let line = 0;
+  let begin = 0;
+  let end = source.indexOf('\n');
+  for (const token of tokenize(source)) {
+    let { start } = token;
+    while (start < token.end) {
+      while (end !== -1 && start > end) { line++; begin = end + 1; end = source.indexOf('\n', begin); }
+      const stop = end === -1 ? token.end : Math.min(token.end, end);
+      if (stop > start) lines[line].push({ start: start - begin, end: stop - begin, scope: token.scope });
+      start = stop + 1;
+    }
+  }
+  return lines;
+}
+
+function colorLines(lines) {
+  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) {
+    const tokens = lines[Number(element.id.slice(2)) - 1];
+    // React replaces text nodes and reuses elements for other lines; both drop the ranges.
+    const last = colored.get(element);
+    const now = { node: element.firstChild, id: element.id, text: element.textContent };
+    if (!tokens || (last?.node === now.node && last.id === now.id && last.text === now.text)) continue;
+    colorText(element, tokens);
+    colored.set(element, now);
+  }
+}
+
+// GitHub lays a transparent textarea over the code, so everything in the section has to go.
+function codeSection() {
+  const lines = document.querySelector('.react-code-file-contents');
+  return [...lines?.closest('section')?.children ?? []].find(child => child.contains(lines));
+}
+
+function previewButton(control) {
+  const existing = control.querySelector('[data-carve-tab]');
+  if (existing) return existing;
+  const item = control.querySelector('li')?.cloneNode(true);
+  const label = item?.querySelector('[data-text]');
+  if (!label) return null;
+  item.dataset.carveTab = '';
+  label.textContent = label.dataset.text = 'Preview';
+  const button = item.querySelector('button');
+  for (const name of [...button.getAttributeNames()]) if (name.startsWith('data-telemetry')) button.removeAttribute(name);
+  button.addEventListener('click', event => { event.stopPropagation(); select(true); });
+  control.prepend(item);
+  return item;
+}
+
+function markSelected(item, selected) {
+  item.querySelector('button').setAttribute('aria-pressed', String(selected));
+  item.toggleAttribute('data-selected', selected);
+}
+
+function select(active) {
+  view.active = active;
+  apply();
+}
+
+function apply() {
+  const control = document.querySelector(CONTROL);
+  const code = codeSection();
+  if (!control || !code) return;
+  const tab = previewButton(control);
+  if (!tab) return;
+  if (!control.dataset.carveBound) {
+    control.dataset.carveBound = '';
+    control.addEventListener('click', event => {
+      if (view && !event.target.closest('[data-carve-tab]') && event.target.closest('button')) select(false);
+    });
+  }
+  const codeTab = [...control.children].find(item => item !== tab);
+  if (tab.hasAttribute('data-selected') !== view.active || codeTab.hasAttribute('data-selected') === view.active) {
+    markSelected(tab, view.active);
+    markSelected(codeTab, !view.active);
+  }
+  if (view.active) {
+    view.preview ??= renderPreview(view.source, view.page);
+    setTheme(view.preview);
+    if (code.nextSibling !== view.preview) code.after(view.preview);
+    code.style.display = 'none';
+  } else {
+    view.preview?.remove();
+    code.style.removeProperty('display');
+  }
+  colorLines(view.lines);
+}
+
+function teardown() {
+  view?.preview?.remove();
+  document.querySelector('[data-carve-tab]')?.remove();
+  codeSection()?.style.removeProperty('display');
+  view = null;
+}
+
+function asksForSource(url) {
+  const { hash, searchParams } = new URL(url);
+  return /^#L\d/.test(hash) || searchParams.get('plain') === '1';
+}
+
+export async function updateBlobView(url) {
+  const page = parseBlobUrl(url);
+  if (view && view.page.rawUrl !== page?.rawUrl) teardown();
+  if (!page) return;
+  if (!view) {
+    let source;
+    try { source = await fetchSource(page.rawUrl); } catch { return; }
+    if (view || parseBlobUrl(location.href)?.rawUrl !== page.rawUrl) return;
+    view = {
+      url,
+      page: { ...page, blobUrl: url },
+      source,
+      lines: tokensByLine(source),
+      active: !asksForSource(url),
+      preview: null,
+    };
+  } else if (view.url !== url) {
+    view.url = url;
+    if (asksForSource(url)) view.active = false;
+  }
+  apply();
+}

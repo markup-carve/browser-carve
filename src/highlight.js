@@ -1,0 +1,78 @@
+import hljs from 'highlight.js/lib/common';
+import carve from '@markup-carve/carve-grammars/highlightjs/carve.mjs';
+import { csv, tsv } from '@markup-carve/carve-grammars/highlightjs/delimited.mjs';
+
+hljs.registerLanguage('carve', carve);
+hljs.registerLanguage('crv', carve);
+hljs.registerLanguage('csv', csv);
+hljs.registerLanguage('tsv', tsv);
+
+const SCOPES = {
+  section: 'title', title: 'title', name: 'title',
+  keyword: 'keyword', built_in: 'keyword', literal: 'keyword', operator: 'keyword', bullet: 'keyword', punctuation: 'keyword',
+  string: 'string', link: 'string', regexp: 'string',
+  code: 'number', number: 'number', symbol: 'number', attr: 'number', attribute: 'number', variable: 'number', formula: 'number', meta: 'number', property: 'number',
+  comment: 'comment', quote: 'comment',
+  tag: 'tag', 'selector-tag': 'tag', type: 'tag', addition: 'tag',
+  // ::highlight() cannot set weight or style, so these two get a color instead.
+  strong: 'strong', emphasis: 'emphasis',
+};
+const scopeName = scope => SCOPES[scope.split(/[ .]/)[0]] ?? null;
+
+export function tokenize(source, language = 'carve') {
+  const html = hljs.highlight(source, { language, ignoreIllegals: true }).value;
+  const tokens = [];
+  const stack = [];
+  let offset = 0;
+  for (const part of html.matchAll(/<span class="([^"]+)">|<\/span>|&(?:amp|lt|gt|quot|#x27|#39);|[^<&]+|[<&]/g)) {
+    const value = part[0];
+    if (value.startsWith('<span')) { stack.push(part[1].startsWith('hljs-') ? scopeName(part[1].slice(5)) : null); continue; }
+    if (value === '</span>') { stack.pop(); continue; }
+    const decoded = value === '&amp;' ? '&' : value === '&lt;' ? '<' : value === '&gt;' ? '>' : value === '&quot;' ? '"' : value === '&#x27;' || value === '&#39;' ? "'" : value;
+    const scope = stack.findLast(Boolean);
+    if (scope) tokens.push({ start: offset, end: offset + decoded.length, scope });
+    offset += decoded.length;
+  }
+  return tokens;
+}
+
+const owned = new Map();
+export function colorText(root, tokens, key = root) {
+  if (!globalThis.Highlight || !globalThis.CSS?.highlights) return;
+  clearHighlights(key);
+  const doc = root.ownerDocument;
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  let offset = 0;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    nodes.push({ node, start: offset, end: offset + node.length });
+    offset += node.length;
+  }
+  const ranges = [];
+  for (const token of tokens) for (const entry of nodes) {
+    const start = Math.max(token.start, entry.start);
+    const end = Math.min(token.end, entry.end);
+    if (start >= end) continue;
+    const range = doc.createRange();
+    range.setStart(entry.node, start - entry.start);
+    range.setEnd(entry.node, end - entry.start);
+    const name = `carve-${token.scope}`;
+    let highlight = CSS.highlights.get(name);
+    if (!highlight) { highlight = new Highlight(); CSS.highlights.set(name, highlight); }
+    highlight.add(range);
+    ranges.push([name, range]);
+  }
+  owned.set(key, ranges);
+}
+export function clearHighlights(key) {
+  for (const [name, range] of owned.get(key) || []) CSS.highlights.get(name)?.delete(range);
+  owned.delete(key);
+}
+export function cleanRemovedHighlights() {
+  for (const key of owned.keys()) if (!key.isConnected) clearHighlights(key);
+}
+export function highlightMarkup(code, language) {
+  try { return hljs.highlight(code, { language, ignoreIllegals: true }).value; }
+  catch { return null; }
+}

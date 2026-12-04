@@ -1,0 +1,8 @@
+::highlight(carve-keyword) { color: var(--color-prettylights-syntax-keyword, #cf222e); }
+::highlight(carve-string) { color: var(--color-prettylights-syntax-string, #0a3069); }
+::highlight(carve-number) { color: var(--color-prettylights-syntax-constant, #0550ae); }
+::highlight(carve-comment) { color: var(--color-prettylights-syntax-comment, #59636e); }
+::highlight(carve-title) { color: var(--color-prettylights-syntax-markup-heading, #0550ae); }
+::highlight(carve-tag) { color: var(--color-prettylights-syntax-entity-tag, #0550ae); }
+::highlight(carve-strong) { color: var(--color-prettylights-syntax-entity, #6639ba); }
+::highlight(carve-emphasis) { color: var(--color-prettylights-syntax-variable, #953800); }
