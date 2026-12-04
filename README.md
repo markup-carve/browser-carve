@@ -1,43 +1,26 @@
 # Carve for GitHub
 
-Browser extension that shows [Carve](https://github.com/markup-carve/carve) (`.crv`) on github.com:
-
-- `.crv` files get a **Preview** tab next to Code and Blame. It opens by default, as it does for Markdown. A line link (`#L12`) or `?plain=1` opens the source.
-- The Code view of `.crv` files is highlighted.
-- Fenced `crv` and `carve` blocks are highlighted in READMEs, issues, pull requests and comments.
-
-It reads Carve 0.2. A file or block that declares another version, such as `carve: 0.1` in its frontmatter, stays as GitHub shows it.
+Carve for GitHub is a browser extension for people reading [Carve](https://markup-carve.github.io/carve/) (`.crv`) files on GitHub. It adds a preview and highlights Carve source and fenced `crv` or `carve` blocks.
 
 ## Install
 
-Build it, or unpack the ZIP from a release:
+Build the extension with Node.js and npm, or unpack the ZIP from a release:
 
 ```sh
 npm ci
 npm run build
 ```
 
-Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select `dist/` (or the unpacked folder).
+In Chrome with Manifest V3 support, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select `dist/` or the unpacked release folder. The extension runs on `github.com`.
 
-## Development
+## Usage
 
-```sh
-npm test
-npm run build
-```
+Open a `.crv` file on GitHub. The **Preview** tab opens by default. Choose **Code** to see highlighted source; use a line link or `?plain=1` to open the source directly. A file that declares another Carve version, such as `carve: 0.1`, stays as GitHub shows it.
 
-After a build, click the reload icon on the extension's card in `chrome://extensions`, then refresh the GitHub tab.
+## Documentation
 
-## Privacy
-
-The extension runs on github.com only and asks for no permissions. It fetches the file you are viewing from GitHub and renders it in your browser.
-
-## Limits
-
-- GitHub blocks images from other hosts, so the preview shows them as links.
-- Math is shown as TeX source.
-- Includes are not expanded.
-- Diffs and the Blame view are not highlighted.
+- [Carve documentation](https://markup-carve.github.io/carve/)
+- [Extension behavior, development, privacy, and limits](docs/README.md)
 
 ## License
 
