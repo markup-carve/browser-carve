@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write # Reading draft releases requires write access.
+      actions: read
     outputs:
       notes_sha: ${{ steps.draft.outputs.notes_sha }}
     steps:
@@ -140,6 +141,7 @@ jobs:
       - name: Publish the prepared draft
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VER: ${{ inputs.version }}
           NOTES_SHA: ${{ needs.verify.outputs.notes_sha }}
         run: |
