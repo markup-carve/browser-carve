@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Each release ships `browser-carve.user.js`, a userscript for mobile browsers through Tampermonkey, Violentmonkey or the Userscripts app (#8).
+
 ## [0.2.0] - 2026-12-04
 
 First release, versioned with the Carve language it reads.

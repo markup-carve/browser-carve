@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { userscriptHeader } from './scripts/userscript.mjs';
 
 const carveCss = {
   name: 'carve-css',
@@ -17,3 +18,5 @@ await build({
 });
 await copyFile('manifest.json', 'dist/manifest.json');
 await cp('icons', 'dist/icons', { recursive: true, filter: (path) => !path.endsWith('.svg') });
+const manifest = JSON.parse(await readFile('manifest.json', 'utf8'));
+await writeFile('dist/browser-carve.user.js', userscriptHeader(manifest) + await readFile('dist/content.js', 'utf8'));

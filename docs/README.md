@@ -15,6 +15,8 @@ npm run build
 
 After a build, click the reload icon on the extension's card in `chrome://extensions`, then refresh the GitHub tab.
 
+The build also writes `dist/browser-carve.user.js`: the same bundle behind a userscript header that takes its version from `manifest.json`. It uses no extension APIs, so it runs unchanged in a userscript manager.
+
 ## Privacy
 
 The extension runs on `github.com` only and asks for no permissions. It fetches the file you are viewing from GitHub and renders it in your browser.
