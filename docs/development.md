@@ -31,9 +31,9 @@ administrators configure it.
 
 Dispatch `release.yml` from `main` with the version. Its first job checks the
 version, tag availability, changelog, draft, approval protection, tests, build,
-and extension ZIP. After the environment reviewer approves, the workflow
+and extension ZIP and userscript. After the environment reviewer approves, the workflow
 rechecks the version and unchanged draft notes, creates the bare tag, attaches
-the ZIP, and publishes that draft. If `main` moves before approval, dispatch
+the ZIP and userscript, and publishes that draft. If `main` moves before approval, dispatch
 again so the checks cover the release commit. Never push a tag by hand: the
 tag-push workflow reports that as an unauthorized release path.
 

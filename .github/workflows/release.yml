@@ -82,11 +82,16 @@ jobs:
               names = archive.namelist()
               assert 'manifest.json' in names and 'content.js' in names
               assert json.loads(archive.read('manifest.json'))['version'] == sys.argv[1]
+          with open('dist/browser-carve.user.js', encoding='utf-8') as script:
+              assert f'// @version     {sys.argv[1]}\n' in script.read()
           PY
+          cp dist/browser-carve.user.js browser-carve.user.js
       - uses: actions/upload-artifact@v4
         with:
           name: extension-zip
-          path: browser-carve-${{ inputs.version }}.zip
+          path: |
+            browser-carve-${{ inputs.version }}.zip
+            browser-carve.user.js
           if-no-files-found: error
 
   tag:
@@ -153,8 +158,8 @@ jobs:
             echo '::error::The approved draft notes changed or the draft is missing'
             exit 1
           fi
-          gh release upload "$VER" "browser-carve-$VER.zip" --clobber
+          gh release upload "$VER" "browser-carve-$VER.zip" browser-carve.user.js --clobber
           gh api "repos/$GITHUB_REPOSITORY/releases/$id" -X PATCH \
             -f tag_name="$VER" -F draft=false >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/releases/$id" |
-            jq -e --arg ver "$VER" '.tag_name == $ver and .draft == false and ([.assets[].name] | index("browser-carve-" + $ver + ".zip")) != null' >/dev/null
+            jq -e --arg ver "$VER" '.tag_name == $ver and .draft == false and ([.assets[].name] | index("browser-carve-" + $ver + ".zip")) != null and ([.assets[].name] | index("browser-carve.user.js")) != null' >/dev/null
