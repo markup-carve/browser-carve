@@ -1,1 +1,2 @@
 # Merged PRs without a user-facing changelog entry, one per line: <number>: <reason>
+7: Release workflow and package verification tooling only; no consumer-facing behavior.

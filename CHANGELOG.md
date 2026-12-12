@@ -4,6 +4,10 @@
 
 ## [0.2.1] - 2026-12-12
 
+### Fixes
+
+- Release builds use the published Carve 0.2.1 renderer, keeping previews current with the 0.2.1 language release (#10).
+
 ### Improvements
 
 - Highlighted headings and strong text are bold. Extensions, table pipes, deletions, and insertions have distinct colors, and quotes no longer look like comments (#9).
