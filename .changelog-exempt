@@ -1,2 +1,3 @@
 # Merged PRs without a user-facing changelog entry, one per line: <number>: <reason>
 7: Release workflow and package verification tooling only; no consumer-facing behavior.
+11: Changelog citations for the 0.2.1 release only.
