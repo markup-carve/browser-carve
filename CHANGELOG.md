@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
-- Headings and strong text are bold in highlighted Carve, as Markdown headings are on GitHub. Extensions, table pipes, deletions and insertions are colored, and quotes no longer look like comments.
-- Each release ships `browser-carve.user.js`, a userscript for mobile browsers through Tampermonkey, Violentmonkey or the Userscripts app (#8).
+## [0.2.1] - 2026-12-12
+
+### Improvements
+
+- Highlighted headings and strong text are bold. Extensions, table pipes, deletions, and insertions have distinct colors, and quotes no longer look like comments (#9).
+- Releases include `browser-carve.user.js` for mobile browsers using Tampermonkey, Violentmonkey, or the Userscripts app (#8).
 
 ## [0.2.0] - 2026-12-04
 
