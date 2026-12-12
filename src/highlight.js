@@ -7,14 +7,18 @@ hljs.registerLanguage('crv', carve);
 hljs.registerLanguage('csv', csv);
 hljs.registerLanguage('tsv', tsv);
 
-const SCOPES = {
-  section: 'title', title: 'title', name: 'title',
+export const SCOPES = {
+  section: 'heading',
+  title: 'title', name: 'title',
   keyword: 'keyword', built_in: 'keyword', literal: 'keyword', operator: 'keyword', bullet: 'keyword', punctuation: 'keyword',
   string: 'string', link: 'string', regexp: 'string',
-  code: 'number', number: 'number', symbol: 'number', attr: 'number', attribute: 'number', variable: 'number', formula: 'number', meta: 'number', property: 'number',
-  comment: 'comment', quote: 'comment',
-  tag: 'tag', 'selector-tag': 'tag', type: 'tag', addition: 'tag',
-  // ::highlight() cannot set weight or style, so these two get a color instead.
+  code: 'number', number: 'number', symbol: 'number', attr: 'number', attribute: 'number', variable: 'number', formula: 'number', meta: 'number', property: 'number', 'template-variable': 'number',
+  comment: 'comment',
+  quote: 'tag', tag: 'tag', 'selector-tag': 'tag', type: 'tag',
+  function: 'entity',
+  'table-boundary': 'table', 'table-alignment': 'table', 'table-continuation': 'table', 'table-operator': 'table', 'table-span': 'table',
+  addition: 'addition', deletion: 'deletion',
+  // ::highlight() ignores font-style, so emphasis gets a color instead of italics.
   strong: 'strong', emphasis: 'emphasis',
 };
 const scopeName = scope => SCOPES[scope.split(/[ .]/)[0]] ?? null;

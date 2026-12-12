@@ -1,8 +1,14 @@
+/* ::highlight() ignores font-weight; a shadow of the glyph's own color draws the bold. */
+::highlight(carve-heading) { color: var(--color-prettylights-syntax-markup-heading, #0550ae); text-shadow: 0.04em 0 0 currentColor; }
+::highlight(carve-strong) { color: var(--color-prettylights-syntax-markup-bold, #1f2328); text-shadow: 0.04em 0 0 currentColor; }
 ::highlight(carve-keyword) { color: var(--color-prettylights-syntax-keyword, #cf222e); }
 ::highlight(carve-string) { color: var(--color-prettylights-syntax-string, #0a3069); }
 ::highlight(carve-number) { color: var(--color-prettylights-syntax-constant, #0550ae); }
 ::highlight(carve-comment) { color: var(--color-prettylights-syntax-comment, #59636e); }
 ::highlight(carve-title) { color: var(--color-prettylights-syntax-markup-heading, #0550ae); }
 ::highlight(carve-tag) { color: var(--color-prettylights-syntax-entity-tag, #0550ae); }
-::highlight(carve-strong) { color: var(--color-prettylights-syntax-entity, #6639ba); }
+::highlight(carve-entity) { color: var(--color-prettylights-syntax-entity, #6639ba); }
+::highlight(carve-table) { color: var(--color-prettylights-syntax-markup-list, #3b2300); }
 ::highlight(carve-emphasis) { color: var(--color-prettylights-syntax-variable, #953800); }
+::highlight(carve-addition) { color: var(--color-prettylights-syntax-markup-inserted-text, #116329); background-color: var(--color-prettylights-syntax-markup-inserted-bg, #dafbe1); }
+::highlight(carve-deletion) { color: var(--color-prettylights-syntax-markup-deleted-text, #82071e); background-color: var(--color-prettylights-syntax-markup-deleted-bg, #ffebe9); }
