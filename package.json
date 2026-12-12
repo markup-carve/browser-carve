@@ -1,6 +1,6 @@
 {
   "name": "browser-carve",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -13,7 +13,7 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@markup-carve/carve": "^0.2.0",
+    "@markup-carve/carve": "^0.2.1",
     "@markup-carve/carve-css": "^0.2.0",
     "@markup-carve/carve-grammars": "^0.2.1",
     "dompurify": "^3.5.1",
