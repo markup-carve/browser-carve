@@ -6,6 +6,7 @@
 
 ### Fixes
 
+- Highlight with carve-grammars 0.2.2 and style with carve-css 0.2.1 (#PR).
 - Release builds use the published Carve 0.2.1 renderer, keeping previews current with the 0.2.1 language release (#10).
 
 ### Improvements
