@@ -1,10 +1,9 @@
 import { parseBlobUrl } from './page.js';
-import { tokenize, colorText, clearHighlights } from './highlight.js';
+import { tokenize, colorText, colored, clearHighlights } from './highlight.js';
 import { renderPreview, setTheme } from './preview.js';
 import { readsDeclaredVersion } from './version.js';
 
 const CONTROL = 'ul[aria-label="File view"]';
-const colored = new WeakMap();
 let view = null;
 // Kept until the visitor leaves the file: a branch URL can name other contents by the next visit.
 let loaded = null;
@@ -53,10 +52,7 @@ function colorLines(lines) {
 }
 
 function clearLines() {
-  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) {
-    clearHighlights(element);
-    colored.delete(element);
-  }
+  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) clearHighlights(element);
 }
 
 // GitHub lays a transparent textarea over the code, so everything in the section has to go.

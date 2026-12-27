@@ -40,6 +40,8 @@ export function tokenize(source, language = 'carve') {
   return tokens;
 }
 
+/** What each element showed when it was colored. Clearing its highlights drops the entry. */
+export const colored = new WeakMap();
 const owned = new Map();
 export function colorText(root, tokens, key = root) {
   if (!globalThis.Highlight || !globalThis.CSS?.highlights) return;
@@ -54,24 +56,30 @@ export function colorText(root, tokens, key = root) {
     offset += node.length;
   }
   const ranges = [];
-  for (const token of tokens) for (const entry of nodes) {
-    const start = Math.max(token.start, entry.start);
-    const end = Math.min(token.end, entry.end);
-    if (start >= end) continue;
-    const range = doc.createRange();
-    range.setStart(entry.node, start - entry.start);
-    range.setEnd(entry.node, end - entry.start);
-    const name = `carve-${token.scope}`;
-    let highlight = CSS.highlights.get(name);
-    if (!highlight) { highlight = new Highlight(); CSS.highlights.set(name, highlight); }
-    highlight.add(range);
-    ranges.push([name, range]);
+  let first = 0;
+  for (const token of tokens) {
+    while (nodes[first]?.end <= token.start) first++;
+    for (let index = first; nodes[index]?.start < token.end; index++) {
+      const entry = nodes[index];
+      const start = Math.max(token.start, entry.start);
+      const end = Math.min(token.end, entry.end);
+      if (start >= end) continue;
+      const range = doc.createRange();
+      range.setStart(entry.node, start - entry.start);
+      range.setEnd(entry.node, end - entry.start);
+      const name = `carve-${token.scope}`;
+      let highlight = CSS.highlights.get(name);
+      if (!highlight) { highlight = new Highlight(); CSS.highlights.set(name, highlight); }
+      highlight.add(range);
+      ranges.push([name, range]);
+    }
   }
   owned.set(key, ranges);
 }
 export function clearHighlights(key) {
   for (const [name, range] of owned.get(key) || []) CSS.highlights.get(name)?.delete(range);
   owned.delete(key);
+  colored.delete(key);
 }
 export function cleanRemovedHighlights() {
   for (const key of owned.keys()) if (!key.isConnected) clearHighlights(key);
