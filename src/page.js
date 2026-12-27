@@ -1,7 +1,10 @@
+export function parseUrl(value, base) {
+  try { return new URL(value, base); } catch { return null; }
+}
+
 export function parseBlobUrl(url) {
-  let parsed;
-  try { parsed = new URL(url); } catch { return null; }
-  if (parsed.origin !== 'https://github.com') return null;
+  const parsed = parseUrl(url);
+  if (parsed?.origin !== 'https://github.com') return null;
   const match = parsed.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+\.crv)$/i);
   if (!match || !match[3].includes('/')) return null;
   const [, owner, repo] = match;
@@ -19,5 +22,5 @@ export function resolveUrl(value, base, kind) {
   const clean = new URL(target);
   clean.search = '';
   clean.hash = '';
-  return new URL(value, clean).href;
+  return parseUrl(value, clean)?.href ?? value;
 }

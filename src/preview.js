@@ -1,7 +1,7 @@
 import { render } from '@markup-carve/carve';
 import carveCss from './styles.js';
 import { sanitizeHtml } from './sanitize.js';
-import { resolveUrl } from './page.js';
+import { parseUrl, resolveUrl } from './page.js';
 import { highlightMarkup } from './highlight.js';
 
 export function theme() {
@@ -9,6 +9,10 @@ export function theme() {
   const mode = html.dataset.colorMode || 'auto';
   const selected = mode === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? html.dataset.darkTheme : html.dataset.lightTheme) : html.dataset[mode === 'dark' ? 'darkTheme' : 'lightTheme'];
   return mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) || selected?.startsWith('dark') ? 'dark' : 'light';
+}
+
+function decodeFragment(id) {
+  try { return decodeURIComponent(id); } catch { return id; }
 }
 
 export function renderPreview(source, page) {
@@ -30,15 +34,17 @@ export function renderPreview(source, page) {
     const href = link.getAttribute('href');
     link.setAttribute('href', resolveUrl(href, page.blobUrl, 'link'));
     if (href.startsWith('#')) link.addEventListener('click', event => {
-      const target = shadow.getElementById(decodeURIComponent(href.slice(1)));
+      const id = href.slice(1);
+      const target = shadow.getElementById(id) ?? shadow.getElementById(decodeFragment(id));
       if (target) { event.preventDefault(); target.scrollIntoView(); }
     });
   }
   for (const img of container.querySelectorAll('img[src]')) {
     const src = resolveUrl(img.getAttribute('src'), page.blobUrl, 'image');
-    const url = new URL(src, page.blobUrl);
-    if (url.protocol !== 'https:') { img.replaceWith(document.createTextNode(img.alt || 'Image')); continue; }
-    if (!['github.com', 'raw.githubusercontent.com'].includes(url.hostname)) {
+    const url = parseUrl(src, page.blobUrl);
+    if (!['http:', 'https:'].includes(url?.protocol)) { img.replaceWith(document.createTextNode(img.alt || 'Image')); continue; }
+    if (url.protocol === 'http:' || !['github.com', 'raw.githubusercontent.com'].includes(url.hostname)) {
+      if (img.closest('a')) { img.replaceWith(document.createTextNode(img.alt || src)); continue; }
       const link = document.createElement('a');
       link.href = src;
       link.textContent = img.alt || src;
