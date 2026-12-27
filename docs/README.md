@@ -23,7 +23,7 @@ The extension runs on `github.com` only and asks for no permissions. It fetches 
 
 ## Limits
 
-- GitHub blocks images from other hosts, so the preview shows them as links.
+- GitHub blocks images from other hosts, so the preview shows them as links. Inside a link, such an image becomes its alternative text and the link keeps its target.
 - Math is shown as TeX source.
 - Includes are not expanded.
 - Diffs and the Blame view are not highlighted.
