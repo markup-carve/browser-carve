@@ -1,27 +1,28 @@
 import highlightCss from './highlight.css';
 import { updateBlobView } from './blob-view.js';
-import { tokenize, colorText, cleanRemovedHighlights } from './highlight.js';
+import { tokenize, colorText, colored, cleanRemovedHighlights } from './highlight.js';
 import { readsDeclaredVersion } from './version.js';
 
 const style = document.createElement('style');
 style.textContent = highlightCss;
 style.dataset.carveExtension = '';
 document.documentElement.append(style);
-const fenced = new WeakMap();
 let pending;
 function scan() {
   pending = null;
   for (const code of document.querySelectorAll('pre[lang="crv"] code, pre[lang="carve"] code')) {
     const source = code.textContent;
-    if (fenced.get(code) === source) continue;
+    if (colored.get(code) === source) continue;
     colorText(code, readsDeclaredVersion(source) ? tokenize(source) : []);
-    fenced.set(code, source);
+    colored.set(code, source);
   }
   cleanRemovedHighlights();
   updateBlobView(location.href);
 }
 const schedule = () => { pending ??= setTimeout(scan, 100); };
 const observer = new MutationObserver(records => {
+  // Replaced text loses its ranges even when it reads the same.
+  for (const { target } of records) colored.delete((target.closest ? target : target.parentElement)?.closest('pre code'));
   if (records.every(record => record.target.closest?.('[data-carve-preview], [data-carve-extension]'))) return;
   schedule();
 });
