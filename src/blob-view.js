@@ -5,6 +5,8 @@ import { readsDeclaredVersion } from './version.js';
 
 const CONTROL = 'ul[aria-label="File view"]';
 const colored = new WeakMap();
+// Not an attribute: GitHub restores cloned controls, which keep attributes but lose listeners.
+const bound = new WeakSet();
 let view = null;
 // Kept until the visitor leaves the file: a branch URL can name other contents by the next visit.
 let loaded = null;
@@ -75,7 +77,6 @@ function previewButton(control) {
   label.textContent = label.dataset.text = 'Preview';
   const button = item.querySelector('button');
   for (const name of [...button.getAttributeNames()]) if (name.startsWith('data-telemetry')) button.removeAttribute(name);
-  button.addEventListener('click', event => { event.stopPropagation(); select(true); });
   control.prepend(item);
   return item;
 }
@@ -96,10 +97,13 @@ function apply() {
   if (!control || !code) return;
   const tab = previewButton(control);
   if (!tab) return;
-  if (!control.hasAttribute('data-carve-bound')) {
-    control.dataset.carveBound = '';
+  if (!bound.has(control)) {
+    bound.add(control);
     control.addEventListener('click', event => {
-      if (view && !event.target.closest('[data-carve-tab]') && event.target.closest('button')) select(false);
+      if (!view || !event.target.closest('button')) return;
+      const preview = event.target.closest('[data-carve-tab]') !== null;
+      if (preview) event.stopPropagation();
+      select(preview);
     });
   }
   if (view.active && !view.preview) {
