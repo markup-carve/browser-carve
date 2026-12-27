@@ -59,6 +59,18 @@ test('rescans leave one click handler on the file view', async () => {
   assert.deepEqual(selected(page.tab('Code')), [true, 'true']);
 });
 
+test('a cloned file view keeps working tabs', async () => {
+  const page = await openPage(BLOB, { [RAW]: '= Title' });
+  const control = page.document.querySelector('ul[aria-label="File view"]');
+  control.replaceWith(control.cloneNode(true));
+  await page.settle();
+  page.tab('Code').querySelector('button').click();
+  assert.equal(page.preview(), null);
+  assert.equal(page.document.getElementById('code').style.display, '');
+  page.tab('Preview').querySelector('button').click();
+  assert.equal(page.preview().textContent.trim(), 'Title');
+});
+
 test('leaving a preview selects Code again and removes the source highlights', async () => {
   const page = await openPage(BLOB, { [RAW]: '= Old' });
   assert.deepEqual(selected(page.tab('Code')), [false, 'false']);
