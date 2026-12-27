@@ -33,6 +33,10 @@ for (const [label, source, expected] of [
   ['a line inside a TOML multi-line string', '---toml\nnote = """\n  carve = "0.1"\n"""\n---\n\na\n', true],
   ['a line inside a TOML multi-line literal string', "---toml\nnote = '''\n  carve = \"0.1\"\n'''\n---\n\na\n", true],
   ['a TOML key after a multi-line string with a bracket', '---toml\nnote = """\n[x]\n"""\ncarve = "0.1"\n---\n\na\n', false],
+  ['a key inside a TOML inline table before the root key', '---toml\nmeta = {\n  carve = "0.1", x = "}"\n}\ncarve = "0.2"\n---\n\na\n', true],
+  ['an indented root key after a TOML inline table', '---toml\nmeta = {\n  carve = "0.2"\n}\n  carve = "0.1"\n---\n\na\n', false],
+  ['a key inside an indented YAML flow mapping', '---\n  {meta: {\n  carve: 0.1\n  }}\n---\n\na\n', true],
+  ['a YAML key below an indented anchor', '---\n  &doc\ncarve: 0.1\n---\n\na\n', false],
   ['a TOML key between comments with triple quotes', '---toml\n# """\ncarve = "0.1"\n# """\n---\n\na\n', false],
 ]) {
   test(`${label}: ${expected ? 'read' : 'left alone'}`, () => assert.equal(readsDeclaredVersion(source), expected));

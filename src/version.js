@@ -1,9 +1,9 @@
 import { parse, SPEC_VERSION } from '@markup-carve/carve';
 
-const KEY = /^([ \t]*)(["']?)(?:carve|carve-version)\2[ \t]*[:=][ \t]*["']?(\d+)(?:\.(\d+))?/gm;
+const KEY = String.raw`(["']?)(?:carve|carve-version)\1[ \t]*[:=][ \t]*(?=["']?(\d+)(?:\.(\d+))?)`;
 const VERSION = /^(\d+)(?:\.(\d+))?/;
-// Comments and one-line strings are matched too, so that quotes inside them open nothing.
-const TOML_TEXT = /"""(?:\\[^]|[^\\])*?"""|'''[^]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*/g;
+// Strings and comments are matched so that a key, bracket or brace inside them does not count.
+const TOML_TOKEN = new RegExp(String.raw`^[ \t]*${KEY}|^[ \t]*\[|"""(?:\\[^]|[^\\])*?"""|'''[^]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*|[{}]`, 'gm');
 // `carve fmt --stamp` in 0.1 ends the file with it. 0.2 reads it as an ordinary comment.
 const STAMP = /^\s*carve-version:[ \t]*(\d+)(?:\.(\d+))?/;
 
@@ -14,14 +14,25 @@ function frontmatterVersion({ format, value }) {
       return String(data.carve ?? data['carve-version'] ?? '').match(VERSION)?.slice(1);
     } catch { return undefined; }
   }
-  if (format === 'toml') {
+  return (format === 'toml' ? tomlVersion : yamlVersion)(value);
+}
+
+function tomlVersion(value) {
+  let depth = 0;
+  for (const [text, , major, minor] of value.matchAll(TOML_TOKEN)) {
+    if (text === '{') depth++;
+    else if (text === '}') depth--;
+    else if (major && !depth) return [major, minor];
     // Keys below a table header belong to that table.
-    const plain = /"""|'''/.test(value) ? value.replace(TOML_TEXT, text => (/^(?:"""|''')/.test(text) ? '""' : text)) : value;
-    return plain.split(/^[ \t]*\[/m)[0].matchAll(KEY).next().value?.slice(3);
+    else if (/^[ \t]*\[$/.test(text)) return undefined;
   }
-  // The first entry sets the indentation of the top level.
-  const indent = value.match(/^([ \t]*)[^\s#]/m)?.[1];
-  return [...value.matchAll(KEY)].find(match => match[1] === indent)?.slice(3);
+}
+
+function yamlVersion(value) {
+  // Without a line at column 0, a plain first entry sets the indentation of the top level.
+  const [, space, first] = value.match(/^([ \t]*)([^\s#])/m) ?? [];
+  const indent = /^[^\s#]/m.test(value) || '{[&!?-'.includes(first) ? '' : space;
+  return value.match(new RegExp(`^${indent}${KEY}`, 'm'))?.slice(2);
 }
 
 /** Whether this engine reads the Carve version `source` declares. No declaration counts as yes. */
