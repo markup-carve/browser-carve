@@ -1,23 +1,28 @@
 import { parseBlobUrl } from './page.js';
-import { tokenize, colorText } from './highlight.js';
+import { tokenize, colorText, clearHighlights } from './highlight.js';
 import { renderPreview, setTheme } from './preview.js';
 import { readsDeclaredVersion } from './version.js';
 
 const CONTROL = 'ul[aria-label="File view"]';
-const sources = new Map();
 const colored = new WeakMap();
+// Not an attribute: GitHub restores cloned controls, which keep attributes but lose listeners.
+const bound = new WeakSet();
 let view = null;
+// Kept until the visitor leaves the file: a branch URL can name other contents by the next visit.
+let loaded = null;
 
-/** The source, or null when it declares a Carve version this engine does not read. */
+/** The request for the source, which is null when it declares a Carve version this engine does not read. */
 function fetchSource(url) {
-  if (!sources.has(url)) {
-    sources.set(url, fetch(url).then(response => {
+  if (!loaded) {
+    const request = { url };
+    request.source = fetch(url).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
-    }).then(text => text.replace(/\r\n?/g, '\n')).then(source => (readsDeclaredVersion(source) ? source : null)));
-    sources.get(url).catch(() => sources.delete(url));
+    }).then(text => text.replace(/\r\n/g, '\n')).then(source => (readsDeclaredVersion(source) ? source : null));
+    request.source.catch(() => { if (loaded === request) loaded = null; });
+    loaded = request;
   }
-  return sources.get(url);
+  return loaded;
 }
 
 function tokensByLine(source) {
@@ -49,6 +54,13 @@ function colorLines(lines) {
   }
 }
 
+function clearLines() {
+  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) {
+    clearHighlights(element);
+    colored.delete(element);
+  }
+}
+
 // GitHub lays a transparent textarea over the code, so everything in the section has to go.
 function codeSection() {
   const lines = document.querySelector('.react-code-file-contents');
@@ -65,7 +77,6 @@ function previewButton(control) {
   label.textContent = label.dataset.text = 'Preview';
   const button = item.querySelector('button');
   for (const name of [...button.getAttributeNames()]) if (name.startsWith('data-telemetry')) button.removeAttribute(name);
-  button.addEventListener('click', event => { event.stopPropagation(); select(true); });
   control.prepend(item);
   return item;
 }
@@ -86,11 +97,20 @@ function apply() {
   if (!control || !code) return;
   const tab = previewButton(control);
   if (!tab) return;
-  if (!control.dataset.carveBound) {
-    control.dataset.carveBound = '';
+  if (!bound.has(control)) {
+    bound.add(control);
     control.addEventListener('click', event => {
-      if (view && !event.target.closest('[data-carve-tab]') && event.target.closest('button')) select(false);
+      if (!view || !event.target.closest('button')) return;
+      const preview = event.target.closest('[data-carve-tab]') !== null;
+      if (preview) event.stopPropagation();
+      select(preview);
     });
+  }
+  if (view.active && !view.preview) {
+    try { view.preview = renderPreview(view.source, view.page); } catch (error) {
+      view.active = false;
+      console.error(error);
+    }
   }
   const codeTab = [...control.children].find(item => item !== tab);
   if (tab.hasAttribute('data-selected') !== view.active || codeTab.hasAttribute('data-selected') === view.active) {
@@ -98,7 +118,6 @@ function apply() {
     markSelected(codeTab, !view.active);
   }
   if (view.active) {
-    view.preview ??= renderPreview(view.source, view.page);
     setTheme(view.preview);
     if (code.nextSibling !== view.preview) code.after(view.preview);
     code.style.display = 'none';
@@ -111,7 +130,11 @@ function apply() {
 
 function teardown() {
   view?.preview?.remove();
-  document.querySelector('[data-carve-tab]')?.remove();
+  const tab = document.querySelector('[data-carve-tab]');
+  const others = [...tab?.parentElement.children ?? []].filter(item => item !== tab);
+  if (others.length && !others.some(item => item.hasAttribute('data-selected'))) markSelected(others[0], true);
+  tab?.remove();
+  clearLines();
   codeSection()?.style.removeProperty('display');
   view = null;
 }
@@ -124,12 +147,14 @@ function asksForSource(url) {
 export async function updateBlobView(url) {
   const page = parseBlobUrl(url);
   if (view && view.page.rawUrl !== page?.rawUrl) teardown();
+  if (loaded && loaded.url !== page?.rawUrl) loaded = null;
   if (!page) return;
   if (!view) {
+    const request = fetchSource(page.rawUrl);
     let source;
-    try { source = await fetchSource(page.rawUrl); } catch { return; }
-    if (source === null) return;
-    if (view || parseBlobUrl(location.href)?.rawUrl !== page.rawUrl) return;
+    try { source = await request.source; } catch { return; }
+    if (source === null || view || loaded !== request) return;
+    if (parseBlobUrl(location.href)?.rawUrl !== page.rawUrl) return;
     view = {
       url,
       page: { ...page, blobUrl: url },
