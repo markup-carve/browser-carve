@@ -18,7 +18,7 @@ same files as `dist/` and can be unpacked for installation.
 ## Release
 
 `package.json`, `manifest.json`, and the newest released `CHANGELOG.md` section
-must name the same bare SemVer version, such as `0.2.1`. Before cutting a release,
+must name the same bare SemVer version, such as `0.2.2`. Before cutting a release,
 move the relevant entries from `[Unreleased]` to that section. Every merged PR
 since the prior tag needs its `#N` in the changelog or a reason in
 `.changelog-exempt`. Run `bash scripts/release-gate.sh VERSION` to check this.

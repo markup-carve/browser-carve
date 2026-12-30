@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-31
+
+### Fixes
+
+- A preview shows its content before code is colored, instead of blocking the page for several seconds first. Code in a language without a grammar logs no error (#18).
+- Returning to a file fetches it again, so the preview matches its current contents. Leaving a file selects Code again and removes the source colors (#14).
+- A malformed image or link address no longer stops the preview. An external image inside a link becomes text, so a click follows the link. HTTP images are shown as links, and links to headings with a percent sign in their identifier scroll to them (#13).
+- The version that a file declares is read from frontmatter on line 1 only, also when the key is indented. Metadata further down no longer hides the preview, and an indented `carve: 0.1` leaves the file as GitHub shows it (#15).
+- Highlighted code keeps its colors when GitHub replaces or reinserts it. Coloring source that is split over many text nodes takes linear time (#16).
+- Table header, alignment, span and continuation marks have a color, and so do more parts of embedded languages. Code in the preview has the same colors as in the source view (#17).
+
 ## [0.2.1] - 2026-12-12
 
 ### Fixes
