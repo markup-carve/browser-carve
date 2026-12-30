@@ -36,6 +36,7 @@ test('headings and captions get separate scopes', () => {
 
 test('tables, deletions, extensions and quotes are colored', () => {
   assert.deepEqual(scoped('| a | b |\n|---|---|\n', 'table').join(''), '||||||');
+  assert.deepEqual(scoped('|= Change |={>} Count |\n', 'table-mark'), ['=', '=', '>']);
   assert.deepEqual(scoped('A {-gone-} word.\n', 'deletion'), ['{-gone-}']);
   assert.deepEqual(scoped('A :kbd[Ctrl] key.\n', 'entity'), [':kbd[Ctrl]']);
   assert.equal(scoped('> Quoted\n', 'tag').join(''), '> Quoted');
@@ -44,6 +45,11 @@ test('tables, deletions, extensions and quotes are colored', () => {
 test('every grammar scope has a color and every color a rule', () => {
   const grammar = readFileSync(createRequire(import.meta.url).resolve('@markup-carve/carve-grammars/highlightjs/carve.js'), 'utf8');
   const names = new Set([...grammar.matchAll(/className: '([\w-]+)'/g)].map(match => match[1]));
+  // Multi-part rules name their scopes in `beginScope: { 1: 'name' }`.
+  for (const [, scopes] of grammar.matchAll(/(?:begin|end)Scope: ([^\n]*)/g)) {
+    for (const [, name] of scopes.matchAll(/'([\w-]+)[\w. -]*'/g)) names.add(name);
+  }
+  assert.ok(names.has('table-header'));
   assert.deepEqual([...names].filter(name => !(name in SCOPES)), []);
   const css = readFileSync(new URL('../src/highlight.css', import.meta.url), 'utf8');
   for (const scope of new Set(Object.values(SCOPES))) assert.match(css, new RegExp(`::highlight\\(carve-${scope}\\)`), scope);

@@ -16,7 +16,7 @@ export const SCOPES = {
   comment: 'comment',
   quote: 'tag', tag: 'tag', 'selector-tag': 'tag', type: 'tag',
   function: 'entity',
-  'table-boundary': 'table', 'table-alignment': 'table', 'table-continuation': 'table', 'table-operator': 'table', 'table-span': 'table',
+  'table-boundary': 'table', 'table-header': 'table-mark', 'table-alignment': 'table-mark', 'table-continuation': 'table', 'table-operator': 'table', 'table-span': 'table',
   addition: 'addition', deletion: 'deletion',
   // ::highlight() ignores font-style, so emphasis gets a color instead of italics.
   strong: 'strong', emphasis: 'emphasis',
