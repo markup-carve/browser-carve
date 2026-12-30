@@ -82,9 +82,26 @@ function markSelected(item, selected) {
   item.toggleAttribute('data-selected', selected);
 }
 
+function isCurrent({ rawUrl }) {
+  return parseBlobUrl(location.href)?.rawUrl === rawUrl;
+}
+
 /** Compiling the grammars can block the page for seconds, so the browser paints the content first. */
-function afterPaint(run) {
-  requestAnimationFrame(() => requestAnimationFrame(run));
+function colorAfterPaint() {
+  const opened = view;
+  if (opened.coloring) return;
+  opened.coloring = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    opened.coloring = false;
+    // GitHub shows the next file before the scan that closes this view.
+    if (view !== opened || !isCurrent(opened.page)) return;
+    if (opened.preview && opened.coloredPreview !== opened.preview) {
+      opened.coloredPreview = opened.preview;
+      colorCode(opened.preview);
+    }
+    opened.lines ??= tokensByLine(opened.source);
+    colorLines(opened.lines);
+  }));
 }
 
 function select(active) {
@@ -108,11 +125,7 @@ function apply() {
     });
   }
   if (view.active && !view.preview) {
-    try {
-      view.preview = renderPreview(view.source, view.page);
-      const { preview } = view;
-      afterPaint(() => { if (view?.preview === preview) colorCode(preview); });
-    } catch (error) {
+    try { view.preview = renderPreview(view.source, view.page); } catch (error) {
       view.active = false;
       console.error(error);
     }
@@ -131,6 +144,7 @@ function apply() {
     code.style.removeProperty('display');
   }
   if (view.lines) colorLines(view.lines);
+  if (!view.lines || view.coloredPreview !== view.preview) colorAfterPaint();
 }
 
 function teardown() {
@@ -159,7 +173,7 @@ export async function updateBlobView(url) {
     let source;
     try { source = await request.source; } catch { return; }
     if (source === null || view || loaded !== request) return;
-    if (parseBlobUrl(location.href)?.rawUrl !== page.rawUrl) return;
+    if (!isCurrent(page)) return;
     view = {
       url,
       page: { ...page, blobUrl: url },
@@ -167,13 +181,9 @@ export async function updateBlobView(url) {
       lines: null,
       active: !asksForSource(url),
       preview: null,
+      coloredPreview: null,
+      coloring: false,
     };
-    const opened = view;
-    afterPaint(() => {
-      if (view !== opened) return;
-      view.lines = tokensByLine(source);
-      colorLines(view.lines);
-    });
   } else if (view.url !== url) {
     view.url = url;
     if (asksForSource(url)) view.active = false;
