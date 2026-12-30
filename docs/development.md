@@ -36,6 +36,3 @@ rechecks the version and unchanged draft notes, creates the bare tag, attaches
 the ZIP and userscript, and publishes that draft. If `main` moves before approval, dispatch
 again so the checks cover the release commit. Never push a tag by hand: the
 tag-push workflow reports that as an unauthorized release path.
-
-The already published `0.2.0` release and tag stay as they are. The next version
-is the first one cut by this workflow.

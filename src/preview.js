@@ -52,14 +52,17 @@ export function renderPreview(source, page) {
       img.replaceWith(link);
     } else img.src = src;
   }
-  for (const code of container.querySelectorAll('pre code')) {
+  shadow.append(container);
+  setTheme(host);
+  return host;
+}
+
+export function colorCode(host) {
+  for (const code of host.shadowRoot.querySelectorAll('pre code')) {
     const language = [...code.classList].map(x => x.replace(/^(language-|lang-)/, '')).find(x => x !== 'hljs');
     const markup = language && highlightMarkup(code.textContent, language);
     if (markup) code.innerHTML = markup;
   }
-  shadow.append(container);
-  setTheme(host);
-  return host;
 }
 
 export function setTheme(host) {

@@ -1,6 +1,6 @@
 import { parseBlobUrl } from './page.js';
 import { tokenize, colorText, colored, clearHighlights } from './highlight.js';
-import { renderPreview, setTheme } from './preview.js';
+import { colorCode, renderPreview, setTheme } from './preview.js';
 import { readsDeclaredVersion } from './version.js';
 
 const CONTROL = 'ul[aria-label="File view"]';
@@ -82,6 +82,11 @@ function markSelected(item, selected) {
   item.toggleAttribute('data-selected', selected);
 }
 
+/** Compiling the grammars can block the page for seconds, so the browser paints the content first. */
+function afterPaint(run) {
+  requestAnimationFrame(() => requestAnimationFrame(run));
+}
+
 function select(active) {
   view.active = active;
   apply();
@@ -103,7 +108,11 @@ function apply() {
     });
   }
   if (view.active && !view.preview) {
-    try { view.preview = renderPreview(view.source, view.page); } catch (error) {
+    try {
+      view.preview = renderPreview(view.source, view.page);
+      const { preview } = view;
+      afterPaint(() => { if (view?.preview === preview) colorCode(preview); });
+    } catch (error) {
       view.active = false;
       console.error(error);
     }
@@ -121,7 +130,7 @@ function apply() {
     view.preview?.remove();
     code.style.removeProperty('display');
   }
-  colorLines(view.lines);
+  if (view.lines) colorLines(view.lines);
 }
 
 function teardown() {
@@ -155,10 +164,16 @@ export async function updateBlobView(url) {
       url,
       page: { ...page, blobUrl: url },
       source,
-      lines: tokensByLine(source),
+      lines: null,
       active: !asksForSource(url),
       preview: null,
     };
+    const opened = view;
+    afterPaint(() => {
+      if (view !== opened) return;
+      view.lines = tokensByLine(source);
+      colorLines(view.lines);
+    });
   } else if (view.url !== url) {
     view.url = url;
     if (asksForSource(url)) view.active = false;

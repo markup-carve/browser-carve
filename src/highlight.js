@@ -94,6 +94,6 @@ export function cleanRemovedHighlights() {
   for (const key of owned.keys()) if (!key.isConnected) clearHighlights(key);
 }
 export function highlightMarkup(code, language) {
-  try { return hljs.highlight(code, { language, ignoreIllegals: true }).value; }
-  catch { return null; }
+  // highlight.js logs an error for a language it does not have.
+  return hljs.getLanguage(language) ? hljs.highlight(code, { language, ignoreIllegals: true }).value : null;
 }
