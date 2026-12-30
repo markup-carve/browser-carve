@@ -1,6 +1,6 @@
 import { parseBlobUrl } from './page.js';
 import { tokenize, colorText, colored, clearHighlights } from './highlight.js';
-import { renderPreview, setTheme } from './preview.js';
+import { colorCode, renderPreview, setTheme } from './preview.js';
 import { readsDeclaredVersion } from './version.js';
 
 const CONTROL = 'ul[aria-label="File view"]';
@@ -82,6 +82,28 @@ function markSelected(item, selected) {
   item.toggleAttribute('data-selected', selected);
 }
 
+function isCurrent({ rawUrl }) {
+  return parseBlobUrl(location.href)?.rawUrl === rawUrl;
+}
+
+/** Compiling the grammars can block the page for seconds, so the browser paints the content first. */
+function colorAfterPaint() {
+  const opened = view;
+  if (opened.coloring) return;
+  opened.coloring = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    opened.coloring = false;
+    // GitHub shows the next file before the scan that closes this view.
+    if (view !== opened || !isCurrent(opened.page)) return;
+    if (opened.preview && opened.coloredPreview !== opened.preview) {
+      opened.coloredPreview = opened.preview;
+      colorCode(opened.preview);
+    }
+    opened.lines ??= tokensByLine(opened.source);
+    colorLines(opened.lines);
+  }));
+}
+
 function select(active) {
   view.active = active;
   apply();
@@ -121,7 +143,8 @@ function apply() {
     view.preview?.remove();
     code.style.removeProperty('display');
   }
-  colorLines(view.lines);
+  if (view.lines) colorLines(view.lines);
+  if (!view.lines || view.coloredPreview !== view.preview) colorAfterPaint();
 }
 
 function teardown() {
@@ -150,14 +173,16 @@ export async function updateBlobView(url) {
     let source;
     try { source = await request.source; } catch { return; }
     if (source === null || view || loaded !== request) return;
-    if (parseBlobUrl(location.href)?.rawUrl !== page.rawUrl) return;
+    if (!isCurrent(page)) return;
     view = {
       url,
       page: { ...page, blobUrl: url },
       source,
-      lines: tokensByLine(source),
+      lines: null,
       active: !asksForSource(url),
       preview: null,
+      coloredPreview: null,
+      coloring: false,
     };
   } else if (view.url !== url) {
     view.url = url;

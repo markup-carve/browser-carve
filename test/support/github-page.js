@@ -9,7 +9,7 @@ const bundled = () => bundle ??= build({
 const tab = (label, selected) => `<li${selected ? ' data-selected=""' : ''}><button aria-pressed="${selected}"><span data-text="${label}">${label}</span></button></li>`;
 
 /** Runs the extension on a simulated GitHub file page. `files` maps a raw URL to its text and can change later. */
-export async function openPage(url, files = {}, body = '') {
+export async function openPage(url, files = {}, body = '', requestAnimationFrame = run => run()) {
   const dom = new JSDOM(`<section><ul aria-label="File view">${tab('Code', true)}${tab('Blame', false)}</ul>
     <div id="code"><div class="react-code-file-contents"><div class="react-code-lines"></div></div></div></section>${body}`,
   { url, runScripts: 'outside-only' });
@@ -18,6 +18,7 @@ export async function openPage(url, files = {}, body = '') {
   const requests = [];
   const errors = [];
   Object.assign(window, {
+    requestAnimationFrame,
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     Highlight: class extends Set {},
     CSS: { highlights: new Map() },

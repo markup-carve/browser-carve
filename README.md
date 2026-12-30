@@ -4,7 +4,7 @@ Carve for GitHub is a browser extension for people reading [Carve](https://marku
 
 ## Install
 
-Build the extension with Node.js and npm, or unpack the ZIP from a release:
+Build the extension with Node.js 22 and npm, or unpack the ZIP from a release:
 
 ```sh
 npm ci
