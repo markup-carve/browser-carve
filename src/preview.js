@@ -2,7 +2,8 @@ import { render } from '@markup-carve/carve';
 import carveCss from './styles.js';
 import { sanitizeHtml } from './sanitize.js';
 import { parseUrl, resolveUrl } from './page.js';
-import { highlightMarkup } from './highlight.js';
+import { classRules, highlightMarkup } from './highlight.js';
+import highlightCss from './highlight.css';
 
 export function theme() {
   const html = document.documentElement;
@@ -21,7 +22,7 @@ export function renderPreview(source, page) {
   host.style.cssText = 'contain:layout paint;display:block;position:relative;overflow:auto;padding:24px;';
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = `${carveCss}\n:host{display:block;color:var(--carve-ink)} .carve{background:transparent} [id]{scroll-margin-top:100px} .hljs-keyword{color:#cf222e}.hljs-string{color:#0a3069}.hljs-comment{color:#6e7781}.hljs-title{color:#8250df} :host([data-theme="dark"]) .hljs-keyword{color:#ff7b72}:host([data-theme="dark"]) .hljs-string{color:#a5d6ff}:host([data-theme="dark"]) .hljs-comment{color:#8b949e}`;
+  style.textContent = `${carveCss}\n:host{display:block;color:var(--carve-ink)} .carve{background:transparent} [id]{scroll-margin-top:100px}\n${classRules(highlightCss)}`;
   shadow.append(style);
   const container = document.createElement('div');
   container.className = 'carve';

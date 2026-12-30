@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tokenize, SCOPES } from '../src/highlight.js';
+import { classRules, tokenize, SCOPES } from '../src/highlight.js';
 
 test('token offsets refer to original source', () => {
   const source = '# A & B\n\n**bold**';
@@ -54,4 +54,15 @@ test('every grammar scope has a color and every color a rule', () => {
   const css = readFileSync(new URL('../src/highlight.css', import.meta.url), 'utf8');
   for (const scope of new Set(Object.values(SCOPES))) assert.match(css, new RegExp(`::highlight\\(carve-${scope}\\)`), scope);
   for (const scope of ['heading', 'strong']) assert.match(css, new RegExp(`::highlight\\(carve-${scope}\\)[^}]*text-shadow`), scope);
+});
+
+test('the preview colors code by the same rules', () => {
+  const css = classRules(readFileSync(new URL('../src/highlight.css', import.meta.url), 'utf8'));
+  assert.doesNotMatch(css, /::highlight\(carve/);
+  for (const scope of Object.keys(SCOPES)) assert.match(css, new RegExp(`\\.hljs-${scope}[,)]`), scope);
+});
+
+test('scopes of embedded languages are colored', () => {
+  const css = tokenize('```css\n.a, #b, [c]:hover { }\n```\n').map(token => token.scope);
+  assert.ok(['number', 'tag'].every(scope => css.includes(scope)), css.join());
 });
