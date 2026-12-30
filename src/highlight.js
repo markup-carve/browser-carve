@@ -12,15 +12,24 @@ export const SCOPES = {
   title: 'title', name: 'title',
   keyword: 'keyword', built_in: 'keyword', literal: 'keyword', operator: 'keyword', bullet: 'keyword', punctuation: 'keyword',
   string: 'string', link: 'string', regexp: 'string',
-  code: 'number', number: 'number', symbol: 'number', attr: 'number', attribute: 'number', variable: 'number', formula: 'number', meta: 'number', property: 'number', 'template-variable': 'number',
+  code: 'number', number: 'number', symbol: 'number', attr: 'number', attribute: 'number', variable: 'number', meta: 'number', property: 'number', 'template-variable': 'number',
   comment: 'comment',
-  quote: 'tag', tag: 'tag', 'selector-tag': 'tag', type: 'tag',
+  quote: 'tag', tag: 'tag', 'selector-tag': 'tag', 'selector-pseudo': 'tag', type: 'tag',
+  'selector-class': 'number', 'selector-id': 'number', 'selector-attr': 'number', char: 'number',
+  doctag: 'keyword', 'template-tag': 'keyword',
   function: 'entity',
-  'table-boundary': 'table', 'table-alignment': 'table', 'table-continuation': 'table', 'table-operator': 'table', 'table-span': 'table',
+  'table-boundary': 'table',
+  'table-header': 'table-mark', 'table-alignment': 'table-mark', 'table-continuation': 'table-mark', 'table-operator': 'table-mark', 'table-span': 'table-mark',
   addition: 'addition', deletion: 'deletion',
   // ::highlight() ignores font-style, so emphasis gets a color instead of italics.
   strong: 'strong', emphasis: 'emphasis',
 };
+
+/** The rules of highlight.css for markup with hljs classes, which the preview shows. */
+export function classRules(css) {
+  return css.replace(/::highlight\(carve-([\w-]+)\)/g, (_, color) =>
+    `:is(${Object.keys(SCOPES).filter(scope => SCOPES[scope] === color).map(scope => `.hljs-${scope}`).join(',')})`);
+}
 const scopeName = scope => SCOPES[scope.split(/[ .]/)[0]] ?? null;
 
 export function tokenize(source, language = 'carve') {

@@ -8,7 +8,8 @@
 ::highlight(carve-title) { color: var(--color-prettylights-syntax-markup-heading, #0550ae); }
 ::highlight(carve-tag) { color: var(--color-prettylights-syntax-entity-tag, #0550ae); }
 ::highlight(carve-entity) { color: var(--color-prettylights-syntax-entity, #6639ba); }
-::highlight(carve-table) { color: var(--color-prettylights-syntax-markup-list, #3b2300); }
+::highlight(carve-table) { color: var(--color-prettylights-syntax-comment, #59636e); }
+::highlight(carve-table-mark) { color: var(--color-prettylights-syntax-keyword, #cf222e); }
 ::highlight(carve-emphasis) { color: var(--color-prettylights-syntax-variable, #953800); }
 ::highlight(carve-addition) { color: var(--color-prettylights-syntax-markup-inserted-text, #116329); background-color: var(--color-prettylights-syntax-markup-inserted-bg, #dafbe1); }
 ::highlight(carve-deletion) { color: var(--color-prettylights-syntax-markup-deleted-text, #82071e); background-color: var(--color-prettylights-syntax-markup-deleted-bg, #ffebe9); }
