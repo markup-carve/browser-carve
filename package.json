@@ -13,9 +13,9 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@markup-carve/carve": "^0.2.1",
-    "@markup-carve/carve-css": "^0.2.1",
-    "@markup-carve/carve-grammars": "^0.2.2",
+    "@markup-carve/carve": "0.2.4",
+    "@markup-carve/carve-css": "0.2.3",
+    "@markup-carve/carve-grammars": "0.2.10",
     "dompurify": "^3.5.1",
     "highlight.js": "^11.12.0"
   },
