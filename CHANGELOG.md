@@ -12,8 +12,8 @@
 - The version that a file declares is read from frontmatter on line 1 only, also when the key is indented. Metadata further down no longer hides the preview, and an indented `carve: 0.1` leaves the file as GitHub shows it (#15).
 - Highlighted code keeps its colors when GitHub replaces or reinserts it. Coloring source that is split over many text nodes takes linear time (#16).
 - Table header, alignment, span and continuation marks have a color, and so do more parts of embedded languages. Code in the preview has the same colors as in the source view (#17).
-- The preview and the source colors use Carve 0.2.5, carve-css 0.2.3 and carve-grammars 0.2.11. The first coloring of a document takes less than half the time, and long runs of spaces no longer slow it down (#19).
-- A quote that ends in a colon, such as `"Note:"`, gets a closing quotation mark in the preview (#19).
+- The preview and the source colors use Carve 0.2.5, carve-css 0.2.3 and carve-grammars 0.2.11. The first coloring of a document takes less than half the time, and long runs of spaces no longer slow it down (#19, #20).
+- A quote that ends in a colon, such as `"Note:"`, gets a closing quotation mark in the preview (#19, #20).
 
 ## [0.2.1] - 2026-12-12
 
