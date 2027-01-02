@@ -12,31 +12,31 @@ let loaded = null;
 
 const codeLines = () => document.querySelectorAll('.react-code-lines [id^="LC"]');
 
-/** Updates the text that the page shows for each line, and returns the numbers of the changed lines. */
-function readShown(shown) {
-  const changed = [];
-  for (const element of codeLines()) {
-    const number = Number(element.id.slice(2));
-    const text = element.textContent.trimEnd();
-    if (shown.has(number) && shown.get(number) !== text) changed.push(number);
-    shown.set(number, text);
-  }
-  return changed;
-}
+const readShown = () => new Map([...codeLines()].map(element => [Number(element.id.slice(2)), element.textContent.trimEnd()]));
 
 /**
- * Whether GitHub replaced the code by another revision of the file. A line counts only when it changed: GitHub may
- * show a line in another way than the source has it. The lines at the request can still be those of the last file.
+ * Whether GitHub replaced the code by another revision since the request. A line counts only when it changed: GitHub
+ * may show a line in another way than the source has it, and the first lines can still be those of the last file.
  */
-function showsOtherRevision({ shown, sourceLines }) {
-  return readShown(shown).some(number => shown.get(number) !== sourceLines[number - 1]?.trimEnd());
+function isOutdated(request) {
+  const { shown, sourceLines } = request;
+  if (!sourceLines) return false;
+  const length = sourceLines.at(-1) === '' ? sourceLines.length - 1 : sourceLines.length;
+  const lines = readShown();
+  for (const [number, text] of lines) {
+    if (shown.has(number) ? shown.get(number) !== text && text !== sourceLines[number - 1]?.trimEnd() : number > length && text) request.outdated = true;
+    shown.set(number, text);
+  }
+  // GitHub leaves out the lines of a long file that are far from the screen, so a missing line counts only after all were there.
+  if (request.whole && lines.size > 0 && lines.size < length) request.outdated = true;
+  request.whole = lines.size >= length;
+  return request.outdated;
 }
 
 /** The request for the source, which is null when it declares a Carve version this engine does not read. */
 function fetchSource(url, options) {
   if (!loaded) {
-    const request = { url, shown: new Map(), sourceLines: null };
-    readShown(request.shown);
+    const request = { url, shown: readShown(), sourceLines: null, whole: false, outdated: false };
     request.source = fetch(url, options).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
@@ -194,7 +194,7 @@ export async function updateBlobView(url) {
   if (view && view.page.rawUrl !== page?.rawUrl) teardown();
   if (loaded && loaded.url !== page?.rawUrl) loaded = null;
   if (!page) return;
-  const replaced = loaded?.sourceLines && showsOtherRevision(loaded);
+  const replaced = loaded !== null && isOutdated(loaded);
   if (replaced) loaded = null;
   if (!view || replaced) {
     const last = view;
@@ -203,6 +203,7 @@ export async function updateBlobView(url) {
     let source;
     try { source = await request.source; } catch { source = null; }
     if ((loaded && loaded !== request) || view !== last || !isCurrent(page)) return;
+    if (isOutdated(request)) return updateBlobView(url);
     if (last && source !== last.source) teardown();
     if (source === null) return;
     view ??= {
@@ -210,7 +211,7 @@ export async function updateBlobView(url) {
       page: { ...page, blobUrl: url },
       source,
       lines: null,
-      active: last ? last.active : !asksForSource(url),
+      active: last && (last.url === url || !asksForSource(url)) ? last.active : !asksForSource(url),
       preview: null,
       coloredPreview: null,
       coloring: false,

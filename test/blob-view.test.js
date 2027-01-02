@@ -41,6 +41,55 @@ test('another revision of the shown file replaces the preview and keeps the sele
   assert.equal(page.preview().textContent.trim(), 'Back');
 });
 
+test('a revision that only adds or removes lines replaces the preview', async () => {
+  const files = { [RAW]: '= Title\n' };
+  const page = await openPage(BLOB, files);
+  for (const source of ['= Title\n\nMore\n', '= Title\n']) {
+    page.showSource((files[RAW] = source).trimEnd());
+    await page.settle();
+    assert.equal(page.preview().textContent.includes('More'), source.includes('More'));
+  }
+  assert.equal(page.requests.length, 3);
+});
+
+test('a long file that shows some of its lines causes no requests', async () => {
+  const lines = Array.from({ length: 50 }, (_, i) => `Line ${i}`);
+  const page = await openPage(BLOB, { [RAW]: lines.join('\n') });
+  const show = (from, to) => {
+    page.showSource(lines.slice(from, to).join('\n'));
+    for (const element of [...page.document.querySelectorAll('[id^="LC"]')].reverse()) element.id = `LC${Number(element.id.slice(2)) + from}`;
+  };
+  for (const [from, to] of [[0, 20], [20, 50], [0, 20]]) { show(from, to); await page.settle(); }
+  assert.ok(page.requests.length <= 2);
+});
+
+test('a source link wins over the selected tab when the revision changes too', async () => {
+  const files = { [RAW]: '= Old' };
+  const page = await openPage(BLOB, files);
+  page.showSource(files[RAW] = '= New');
+  await page.go('/o/r/blob/main/docs/a.crv#L1');
+  assert.equal(page.preview(), null);
+  assert.deepEqual(selected(page.tab('Code')), [true, 'true']);
+});
+
+test('a revision that appears during a request is requested too', async () => {
+  const files = { [RAW]: '---\ncarve: 0.1\n---' };
+  const page = await openPage(BLOB, files);
+  const pending = [];
+  page.window.fetch = () => new Promise(resolve => { pending.push(text => resolve({ ok: true, text: async () => text })); });
+  page.showSource('---\ncarve: 0.3\n---');
+  await page.settle();
+  page.showSource('= Title');
+  await page.settle();
+  assert.equal(pending.length, 1);
+  pending[0]('---\ncarve: 0.3\n---');
+  await page.settle();
+  assert.equal(pending.length, 2);
+  pending[1]('= Title');
+  await page.settle();
+  assert.equal(page.preview().textContent.trim(), 'Title');
+});
+
 test('new line elements and lines that GitHub shows in another way cause no requests', async () => {
   const files = { [RAW]: '= Title\n\nText' };
   const page = await openPage(BLOB, files);
