@@ -30,7 +30,7 @@ function isOutdated(request) {
   }
   // GitHub can leave out the lines of a long file that are far from the screen, so the end must have been there before.
   if (lines.size > 0) {
-    if (request.whole && !request.leavesOutLines && Math.max(...lines.keys()) < length) request.outdated = true;
+    if (request.whole && !request.leavesOutLines && Math.max(...lines.keys()) < length) request.outdated = request.lostLines = true;
     request.whole = lines.size >= length;
   }
   return request.outdated;
@@ -207,8 +207,10 @@ export async function updateBlobView(url) {
     let source;
     try { source = await request.source; } catch { source = null; }
     if ((loaded && loaded !== request) || view !== last || !isCurrent(page)) return;
+    // The visitor may have followed a link within the file since.
+    url = location.href;
     // The code lost lines and the file did not, so this page leaves lines out.
-    request.leavesOutLines ||= replaced && previous.sourceLines.join('\n') === request.sourceLines?.join('\n');
+    request.leavesOutLines ||= replaced && (previous.lostLines || previous.leavesOutLines) && previous.sourceLines.join('\n') === request.sourceLines?.join('\n');
     if (isOutdated(request)) return updateBlobView(url);
     if (last && source !== last.source) teardown();
     if (source === null) return;

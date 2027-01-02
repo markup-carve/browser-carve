@@ -111,6 +111,30 @@ test('new line elements and lines that GitHub shows in another way cause no requ
   assert.equal(page.preview().querySelector('h1').textContent, 'Title');
 });
 
+test('removed lines are noticed after a line that GitHub shows in another way', async () => {
+  const files = { [RAW]: '= Title\n\nGone' };
+  const page = await openPage(BLOB, files);
+  page.showSource('= Title\n\nGone, shown in another way');
+  await page.settle();
+  page.showSource(files[RAW] = '= Title');
+  await page.settle();
+  assert.equal(page.preview().textContent.trim(), 'Title');
+});
+
+test('a tab selected during a request stays selected when the address changed too', async () => {
+  const page = await openPage(BLOB, { [RAW]: '= Title' });
+  let respond;
+  page.window.fetch = () => new Promise(resolve => { respond = text => resolve({ ok: true, text: async () => text }); });
+  page.showSource('= Title shown in another way');
+  await page.go('/o/r/blob/main/docs/a.crv#L1');
+  await page.go('/o/r/blob/main/docs/a.crv#L2');
+  page.tab('Preview').querySelector('button').click();
+  respond('= Title');
+  await page.settle();
+  assert.equal(page.preview()?.textContent.trim(), 'Title');
+  assert.deepEqual(selected(page.tab('Preview')), [true, 'true']);
+});
+
 test('a soft navigation to another Carve file requests it once', async () => {
   const page = await openPage(BLOB, { [RAW]: '= A', [RAW.replace('a.crv', 'c.crv')]: '= C' });
   await page.go('/o/r/blob/main/docs/c.crv');
