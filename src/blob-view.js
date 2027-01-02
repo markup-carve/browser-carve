@@ -23,20 +23,23 @@ function isOutdated(request) {
   if (!sourceLines) return false;
   const length = sourceLines.at(-1) === '' ? sourceLines.length - 1 : sourceLines.length;
   const lines = readShown();
+  request.whole ??= shown.size >= length;
   for (const [number, text] of lines) {
     if (shown.has(number) ? shown.get(number) !== text && text !== sourceLines[number - 1]?.trimEnd() : number > length && text) request.outdated = true;
     shown.set(number, text);
   }
-  // GitHub leaves out the lines of a long file that are far from the screen, so a missing line counts only after all were there.
-  if (request.whole && lines.size > 0 && lines.size < length) request.outdated = true;
-  request.whole = lines.size >= length;
+  // GitHub can leave out the lines of a long file that are far from the screen, so the end must have been there before.
+  if (lines.size > 0) {
+    if (request.whole && !request.leavesOutLines && Math.max(...lines.keys()) < length) request.outdated = true;
+    request.whole = lines.size >= length;
+  }
   return request.outdated;
 }
 
 /** The request for the source, which is null when it declares a Carve version this engine does not read. */
 function fetchSource(url, options) {
   if (!loaded) {
-    const request = { url, shown: readShown(), sourceLines: null, whole: false, outdated: false };
+    const request = { url, shown: readShown(), sourceLines: null, outdated: false };
     request.source = fetch(url, options).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
@@ -194,7 +197,8 @@ export async function updateBlobView(url) {
   if (view && view.page.rawUrl !== page?.rawUrl) teardown();
   if (loaded && loaded.url !== page?.rawUrl) loaded = null;
   if (!page) return;
-  const replaced = loaded !== null && isOutdated(loaded);
+  const previous = loaded;
+  const replaced = previous !== null && isOutdated(previous);
   if (replaced) loaded = null;
   if (!view || replaced) {
     const last = view;
@@ -203,20 +207,23 @@ export async function updateBlobView(url) {
     let source;
     try { source = await request.source; } catch { source = null; }
     if ((loaded && loaded !== request) || view !== last || !isCurrent(page)) return;
+    // The code lost lines and the file did not, so this page leaves lines out.
+    request.leavesOutLines ||= replaced && previous.sourceLines.join('\n') === request.sourceLines?.join('\n');
     if (isOutdated(request)) return updateBlobView(url);
     if (last && source !== last.source) teardown();
     if (source === null) return;
     view ??= {
-      url,
+      url: last ? last.url : url,
       page: { ...page, blobUrl: url },
       source,
       lines: null,
-      active: last && (last.url === url || !asksForSource(url)) ? last.active : !asksForSource(url),
+      active: last ? last.active : !asksForSource(url),
       preview: null,
       coloredPreview: null,
       coloring: false,
     };
-  } else if (view.url !== url) {
+  }
+  if (view.url !== url) {
     view.url = url;
     if (asksForSource(url)) view.active = false;
   }

@@ -5,8 +5,8 @@ const VERSION = /^(\d+)(?:\.(\d+))?/;
 // Strings and comments are matched so that a key, bracket or brace inside them does not count.
 const TOML_TOKEN = new RegExp(String.raw`^[ \t]*${KEY}|^[ \t]*\[|"""(?:\\[^]|[^\\])*?"""|'''[^]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*|[{}]`, 'gm');
 // A plain YAML key needs a space behind its colon, a quoted one in a flow mapping does not.
-const FLOW_GAP = String.raw`(?:\s+(?:#.*|[!&]\S*(?=\s)))*`;
-const FLOW_KEY = String.raw`(?:(?:"carve(?:-version)?"|'carve(?:-version)?')\s*:${FLOW_GAP}\s*|carve(?:-version)?[ \t]*:${FLOW_GAP}\s+)(?=["']?(\d+)(?:\.(\d+))?)`;
+const FLOW_GAP = String.raw`(?:\s+(?:#.*(?=\n)|[!&]\S*(?=\s)))*`;
+const FLOW_KEY = String.raw`(?:(?:"carve(?:-version)?"|'carve(?:-version)?')\s*:(?:[!&]\S*(?=\s))?${FLOW_GAP}\s*|carve(?:-version)?[ \t]*:${FLOW_GAP}\s+)(?=["']?(\d+)(?:\.(\d+))?)`;
 const FLOW_TOKEN = new RegExp(String.raw`${FLOW_KEY}|"(?:\\[^]|[^"\\])*"|'(?:''|[^'])*'|#.*|[{}[\],:]|[^\s{}[\],:][^\s{}[\],]*`, 'g');
 // `carve fmt --stamp` in 0.1 ends the file with it. 0.2 reads it as an ordinary comment.
 const STAMP = /^\s*carve-version:[ \t]*(\d+)(?:\.(\d+))?/;

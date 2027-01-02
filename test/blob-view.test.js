@@ -44,6 +44,7 @@ test('another revision of the shown file replaces the preview and keeps the sele
 test('a revision that only adds or removes lines replaces the preview', async () => {
   const files = { [RAW]: '= Title\n' };
   const page = await openPage(BLOB, files);
+  page.showSource('= Title');
   for (const source of ['= Title\n\nMore\n', '= Title\n']) {
     page.showSource((files[RAW] = source).trimEnd());
     await page.settle();
@@ -52,15 +53,21 @@ test('a revision that only adds or removes lines replaces the preview', async ()
   assert.equal(page.requests.length, 3);
 });
 
-test('a long file that shows some of its lines causes no requests', async () => {
+test('a long file that shows some of its lines is requested again only once', async () => {
   const lines = Array.from({ length: 50 }, (_, i) => `Line ${i}`);
   const page = await openPage(BLOB, { [RAW]: lines.join('\n') });
   const show = (from, to) => {
     page.showSource(lines.slice(from, to).join('\n'));
     for (const element of [...page.document.querySelectorAll('[id^="LC"]')].reverse()) element.id = `LC${Number(element.id.slice(2)) + from}`;
   };
-  for (const [from, to] of [[0, 20], [20, 50], [0, 20]]) { show(from, to); await page.settle(); }
-  assert.ok(page.requests.length <= 2);
+  for (const [from, to] of [[20, 50], [0, 50], [0, 20], [0, 50], [0, 20], [20, 50]]) { show(from, to); await page.settle(); }
+  assert.equal(page.requests.length, 2);
+  show(0, 50);
+  await page.settle();
+  page.window.history.pushState(null, '', '#L10');
+  show(0, 20);
+  await page.settle();
+  assert.equal(page.preview(), null);
 });
 
 test('a source link wins over the selected tab when the revision changes too', async () => {
