@@ -54,3 +54,11 @@ for (const [label, source, expected] of [
 ]) {
   test(`${label}: ${expected ? 'read' : 'left alone'}`, () => assert.equal(readsDeclaredVersion(source), expected));
 }
+
+test('repeated YAML properties before a value that is no version take linear time', () => {
+  for (const property of ['!<x> ', '!x ', '&x ', '!<x ', '# !<x>\n']) {
+    const start = performance.now();
+    assert.equal(readsDeclaredVersion(`---\n{carve: ${property.repeat(5000)}latest}\n---\n\na\n`), true);
+    assert.ok(performance.now() - start < 2000, property);
+  }
+});

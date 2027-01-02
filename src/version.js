@@ -5,7 +5,7 @@ const VERSION = /^(\d+)(?:\.(\d+))?/;
 // Strings and comments are matched so that a key, bracket or brace inside them does not count.
 const TOML_TOKEN = new RegExp(String.raw`^[ \t]*${KEY}|^[ \t]*\[|"""(?:\\[^]|[^\\])*?"""|'''[^]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|#.*|[{}]`, 'gm');
 // A plain YAML key needs a space behind its colon, a quoted one in a flow mapping does not.
-const FLOW_PROPERTY = String.raw`(?:!<[^>\s]*>|[!&][^\s{}[\],]*)(?=\s)`;
+const FLOW_PROPERTY = String.raw`(?:!<[^>\s]*>|(?!!<)[!&][^\s{}[\],]*)(?=\s)`;
 const FLOW_GAP = String.raw`(?:\s+(?:#.*(?=\n)|${FLOW_PROPERTY}))*`;
 const FLOW_KEY = String.raw`(?:(?:"carve(?:-version)?"|'carve(?:-version)?')\s*:(?:${FLOW_PROPERTY})?${FLOW_GAP}\s*|carve(?:-version)?[ \t]*:${FLOW_GAP}\s+)(?=["']?(\d+)(?:\.(\d+))?)`;
 const FLOW_TOKEN = new RegExp(String.raw`${FLOW_KEY}|"(?:\\[^]|[^"\\])*"|'(?:''|[^'])*'|#.*|[{}[\],:]|[^\s{}[\],:][^\s{}[\],]*`, 'g');
