@@ -10,14 +10,40 @@ let view = null;
 // Kept until the visitor leaves the file: a branch URL can name other contents by the next visit.
 let loaded = null;
 
+const codeLines = () => document.querySelectorAll('.react-code-lines [id^="LC"]');
+
+/** Updates the text that the page shows for each line, and returns the numbers of the changed lines. */
+function readShown(shown) {
+  const changed = [];
+  for (const element of codeLines()) {
+    const number = Number(element.id.slice(2));
+    const text = element.textContent.trimEnd();
+    if (shown.has(number) && shown.get(number) !== text) changed.push(number);
+    shown.set(number, text);
+  }
+  return changed;
+}
+
+/**
+ * Whether GitHub replaced the code by another revision of the file. A line counts only when it changed: GitHub may
+ * show a line in another way than the source has it. The lines at the request can still be those of the last file.
+ */
+function showsOtherRevision({ shown, sourceLines }) {
+  return readShown(shown).some(number => shown.get(number) !== sourceLines[number - 1]?.trimEnd());
+}
+
 /** The request for the source, which is null when it declares a Carve version this engine does not read. */
-function fetchSource(url) {
+function fetchSource(url, options) {
   if (!loaded) {
-    const request = { url };
-    request.source = fetch(url).then(response => {
+    const request = { url, shown: new Map(), sourceLines: null };
+    readShown(request.shown);
+    request.source = fetch(url, options).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
-    }).then(text => text.replace(/\r\n/g, '\n')).then(source => (readsDeclaredVersion(source) ? source : null));
+    }).then(text => text.replace(/\r\n/g, '\n')).then(source => {
+      request.sourceLines = source.split('\n');
+      return readsDeclaredVersion(source) ? source : null;
+    });
     request.source.catch(() => { if (loaded === request) loaded = null; });
     loaded = request;
   }
@@ -42,7 +68,7 @@ function tokensByLine(source) {
 }
 
 function colorLines(lines) {
-  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) {
+  for (const element of codeLines()) {
     const tokens = lines[Number(element.id.slice(2)) - 1];
     // React replaces text nodes and reuses elements for other lines; both drop the ranges.
     const last = colored.get(element);
@@ -54,7 +80,7 @@ function colorLines(lines) {
 }
 
 function clearLines() {
-  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) clearHighlights(element);
+  for (const element of codeLines()) clearHighlights(element);
 }
 
 // GitHub lays a transparent textarea over the code, so everything in the section has to go.
@@ -168,18 +194,23 @@ export async function updateBlobView(url) {
   if (view && view.page.rawUrl !== page?.rawUrl) teardown();
   if (loaded && loaded.url !== page?.rawUrl) loaded = null;
   if (!page) return;
-  if (!view) {
-    const request = fetchSource(page.rawUrl);
+  const replaced = loaded?.sourceLines && showsOtherRevision(loaded);
+  if (replaced) loaded = null;
+  if (!view || replaced) {
+    const last = view;
+    // The browser may still hold the response for the last revision.
+    const request = fetchSource(page.rawUrl, replaced ? { cache: 'no-cache' } : undefined);
     let source;
-    try { source = await request.source; } catch { return; }
-    if (source === null || view || loaded !== request) return;
-    if (!isCurrent(page)) return;
-    view = {
+    try { source = await request.source; } catch { source = null; }
+    if ((loaded && loaded !== request) || view !== last || !isCurrent(page)) return;
+    if (last && source !== last.source) teardown();
+    if (source === null) return;
+    view ??= {
       url,
       page: { ...page, blobUrl: url },
       source,
       lines: null,
-      active: !asksForSource(url),
+      active: last ? last.active : !asksForSource(url),
       preview: null,
       coloredPreview: null,
       coloring: false,

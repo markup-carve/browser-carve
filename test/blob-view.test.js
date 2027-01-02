@@ -18,6 +18,52 @@ test('returning to a file previews its current contents', async () => {
   assert.equal(page.preview().textContent.trim(), 'New');
 });
 
+test('another revision of the shown file replaces the preview and keeps the selected tab', async () => {
+  const files = { [RAW]: '= Old' };
+  const page = await openPage(BLOB, files);
+  page.showSource(files[RAW] = '= New');
+  await page.settle();
+  assert.equal(page.preview().textContent.trim(), 'New');
+  assert.equal(page.document.querySelectorAll('[data-carve-preview]').length, 1);
+  page.tab('Code').querySelector('button').click();
+  page.showSource(files[RAW] = 'Plain');
+  await page.settle();
+  assert.equal(page.preview(), null);
+  assert.deepEqual(page.highlighted('heading'), []);
+  page.tab('Preview').querySelector('button').click();
+  assert.equal(page.preview().textContent.trim(), 'Plain');
+  assert.equal(page.requests.length, 3);
+  page.showSource(files[RAW] = '---\ncarve: 0.1\n---');
+  await page.settle();
+  assert.equal(page.preview(), null);
+  page.showSource(files[RAW] = '= Back');
+  await page.settle();
+  assert.equal(page.preview().textContent.trim(), 'Back');
+});
+
+test('new line elements and lines that GitHub shows in another way cause no requests', async () => {
+  const files = { [RAW]: '= Title\n\nText' };
+  const page = await openPage(BLOB, files);
+  page.showSource('= Title\n\nText');
+  await page.settle();
+  assert.equal(page.requests.length, 1);
+  page.showSource('= Title\n\nText shown in another way');
+  await page.settle();
+  page.showSource('= Title\n\nText shown in another way');
+  await page.settle();
+  assert.equal(page.requests.length, 2);
+  assert.equal(page.preview().querySelector('h1').textContent, 'Title');
+});
+
+test('a soft navigation to another Carve file requests it once', async () => {
+  const page = await openPage(BLOB, { [RAW]: '= A', [RAW.replace('a.crv', 'c.crv')]: '= C' });
+  await page.go('/o/r/blob/main/docs/c.crv');
+  page.showSource('= C');
+  await page.settle();
+  assert.equal(page.requests.length, 2);
+  assert.equal(page.preview().textContent.trim(), 'C');
+});
+
 test('a slow response from an earlier visit does not replace the current contents', async () => {
   const page = await openPage('https://github.com/o/r/blob/main/docs/b.txt');
   const pending = [];
