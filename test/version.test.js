@@ -35,9 +35,30 @@ for (const [label, source, expected] of [
   ['a TOML key after a multi-line string with a bracket', '---toml\nnote = """\n[x]\n"""\ncarve = "0.1"\n---\n\na\n', false],
   ['a key inside a TOML inline table before the root key', '---toml\nmeta = {\n  carve = "0.1", x = "}"\n}\ncarve = "0.2"\n---\n\na\n', true],
   ['an indented root key after a TOML inline table', '---toml\nmeta = {\n  carve = "0.2"\n}\n  carve = "0.1"\n---\n\na\n', false],
+  ['an older version in a YAML flow mapping', '---\n{carve: "0.1", title: Draft}\n---\n\na\n', false],
+  ['an older version later in a YAML flow mapping', '---\n# note\n{ title: "a, carve: 0.2", tags: [a, b],\n  # carve: 0.2\n  "carve-version":0.1 }\n---\n\na\n', false],
+  ['the current version in a YAML flow mapping', '---\n{carve: 0.2}\n---\n\na\n', true],
+  ['a nested key in a YAML flow mapping', '---\n{meta: {carve: 0.1}, x: [carve: 0.1]}\n---\n\na\n', true],
+  ['text in a YAML flow mapping', "---\n{title: it's carve: 0.1, note: 'x, carve: 0.1'}\n---\n\na\n", true],
+  ['a flow version behind a comment', '---\n{carve: # note\n  "0.1", title: x}\n---\n\na\n', false],
+  ['a flow version in a comment before the value', '---\n{carve: # formerly 0.1\n  latest}\n---\n\na\n', true],
+  ['a flow version with a tag at the colon', '---\n{"carve":!!str 0.1}\n---\n\na\n', false],
+  ['a flow version with a tag', '---\n{carve: !!str 0.1}\n---\n\na\n', false],
+  ['a number behind an empty flow version with an anchor', '---\n{"carve":&empty,weight: 0.1}\n---\n\na\n', true],
+  ['a numeric key behind an empty flow version', '---\n{carve: &empty, 0.1: x}\n---\n\na\n', true],
+  ['a flow version with a verbatim tag', '---\n{carve: !<tag:yaml.org,2002:str> 0.1}\n---\n\na\n', false],
+  ['a flow mapping with a tag', '---\n!!map {carve: 0.1}\n---\n\na\n', false],
   ['a key inside an indented YAML flow mapping', '---\n  {meta: {\n  carve: 0.1\n  }}\n---\n\na\n', true],
   ['a YAML key below an indented anchor', '---\n  &doc\ncarve: 0.1\n---\n\na\n', false],
   ['a TOML key between comments with triple quotes', '---toml\n# """\ncarve = "0.1"\n# """\n---\n\na\n', false],
 ]) {
   test(`${label}: ${expected ? 'read' : 'left alone'}`, () => assert.equal(readsDeclaredVersion(source), expected));
 }
+
+test('repeated YAML properties before a value that is no version take linear time', () => {
+  for (const property of ['!<x> ', '!x ', '&x ', '!<x ', '# !<x>\n']) {
+    const start = performance.now();
+    assert.equal(readsDeclaredVersion(`---\n{carve: ${property.repeat(5000)}latest}\n---\n\na\n`), true);
+    assert.ok(performance.now() - start < 2000, property);
+  }
+});

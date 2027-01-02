@@ -10,14 +10,43 @@ let view = null;
 // Kept until the visitor leaves the file: a branch URL can name other contents by the next visit.
 let loaded = null;
 
+const codeLines = () => document.querySelectorAll('.react-code-lines [id^="LC"]');
+
+const readShown = () => new Map([...codeLines()].map(element => [Number(element.id.slice(2)), element.textContent.trimEnd()]));
+
+/**
+ * Whether GitHub replaced the code by another revision since the request. A line counts only when it changed: GitHub
+ * may show a line in another way than the source has it, and the first lines can still be those of the last file.
+ */
+function isOutdated(request) {
+  const { shown, sourceLines } = request;
+  if (!sourceLines) return false;
+  const length = sourceLines.at(-1) === '' ? sourceLines.length - 1 : sourceLines.length;
+  const lines = readShown();
+  request.whole ??= shown.size >= length;
+  for (const [number, text] of lines) {
+    if (shown.has(number) ? shown.get(number) !== text && text !== sourceLines[number - 1]?.trimEnd() : number > length && text) request.outdated = true;
+    shown.set(number, text);
+  }
+  // GitHub can leave out the lines of a long file that are far from the screen, so the end must have been there before.
+  if (lines.size > 0) {
+    if (request.whole && !request.leavesOutLines && Math.max(...lines.keys()) < length) request.outdated = request.lostLines = true;
+    request.whole = lines.size >= length;
+  }
+  return request.outdated;
+}
+
 /** The request for the source, which is null when it declares a Carve version this engine does not read. */
-function fetchSource(url) {
+function fetchSource(url, options) {
   if (!loaded) {
-    const request = { url };
-    request.source = fetch(url).then(response => {
+    const request = { url, shown: readShown(), sourceLines: null, outdated: false };
+    request.source = fetch(url, options).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
-    }).then(text => text.replace(/\r\n/g, '\n')).then(source => (readsDeclaredVersion(source) ? source : null));
+    }).then(text => text.replace(/\r\n/g, '\n')).then(source => {
+      request.sourceLines = source.split('\n');
+      return readsDeclaredVersion(source) ? source : null;
+    });
     request.source.catch(() => { if (loaded === request) loaded = null; });
     loaded = request;
   }
@@ -42,7 +71,7 @@ function tokensByLine(source) {
 }
 
 function colorLines(lines) {
-  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) {
+  for (const element of codeLines()) {
     const tokens = lines[Number(element.id.slice(2)) - 1];
     // React replaces text nodes and reuses elements for other lines; both drop the ranges.
     const last = colored.get(element);
@@ -54,7 +83,7 @@ function colorLines(lines) {
 }
 
 function clearLines() {
-  for (const element of document.querySelectorAll('.react-code-lines [id^="LC"]')) clearHighlights(element);
+  for (const element of codeLines()) clearHighlights(element);
 }
 
 // GitHub lays a transparent textarea over the code, so everything in the section has to go.
@@ -168,23 +197,35 @@ export async function updateBlobView(url) {
   if (view && view.page.rawUrl !== page?.rawUrl) teardown();
   if (loaded && loaded.url !== page?.rawUrl) loaded = null;
   if (!page) return;
-  if (!view) {
-    const request = fetchSource(page.rawUrl);
+  const previous = loaded;
+  const replaced = previous !== null && isOutdated(previous);
+  if (replaced) loaded = null;
+  if (!view || replaced) {
+    const last = view;
+    // The browser may still hold the response for the last revision.
+    const request = fetchSource(page.rawUrl, replaced ? { cache: 'no-cache' } : undefined);
     let source;
-    try { source = await request.source; } catch { return; }
-    if (source === null || view || loaded !== request) return;
-    if (!isCurrent(page)) return;
-    view = {
-      url,
+    try { source = await request.source; } catch { source = null; }
+    if ((loaded && loaded !== request) || view !== last || !isCurrent(page)) return;
+    // The visitor may have followed a link within the file since.
+    url = location.href;
+    // The code lost lines and the file did not, so this page leaves lines out.
+    request.leavesOutLines ||= replaced && (previous.lostLines || previous.leavesOutLines) && previous.sourceLines.join('\n') === request.sourceLines?.join('\n');
+    if (isOutdated(request)) return updateBlobView(url);
+    if (last && source !== last.source) teardown();
+    if (source === null) return;
+    view ??= {
+      url: last ? last.url : url,
       page: { ...page, blobUrl: url },
       source,
       lines: null,
-      active: !asksForSource(url),
+      active: last ? last.active : !asksForSource(url),
       preview: null,
       coloredPreview: null,
       coloring: false,
     };
-  } else if (view.url !== url) {
+  }
+  if (view.url !== url) {
     view.url = url;
     if (asksForSource(url)) view.active = false;
   }
